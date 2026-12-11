@@ -1,0 +1,43 @@
+export function itemsToBuy(products) {
+  return products
+    .filter((p) => p.currentQty < p.minQty)
+    .map((p) => ({ ...p, missing: p.minQty - p.currentQty }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+export function monthOf(date) {
+  return date.slice(0, 7);
+}
+
+export function previousMonth(month) {
+  const [year, m] = month.split('-').map(Number);
+  const d = new Date(year, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function monthlyReport(purchases, month) {
+  const byProduct = new Map();
+  for (const p of purchases) {
+    if (monthOf(p.date) !== month) continue;
+    const row = byProduct.get(p.productId) ?? { productName: p.productName, count: 0, qty: 0, total: 0 };
+    row.count += 1;
+    row.qty += p.qty;
+    row.total += p.total;
+    byProduct.set(p.productId, row);
+  }
+  const products = [...byProduct.values()].sort((a, b) => b.total - a.total);
+  return { total: products.reduce((sum, r) => sum + r.total, 0), products };
+}
+
+export function formatBRL(value) {
+  return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export function currentMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function today() {
+  return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
