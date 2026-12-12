@@ -153,13 +153,14 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
   const initialProduct = products.find((p) => p.id === Number(initialProductId));
   const [productId, setProductId] = useState(initialProductId);
   const [brand, setBrand] = useState(initialProduct?.preferredBrand ?? '');
-  const [qty, setQty] = useState(prefill?.qty ?? (initialProduct?.defaultQty ?? ''));
+  const [qty, setQty] = useState(prefill?.qty ?? '');
   const [unitCost, setUnitCost] = useState('');
   const [problem, setProblem] = useState('');
 
   const cartTotal = cart.reduce((sum, item) => sum + item.qty * item.unitCost, 0);
   const brandOptions = brandsForProduct(purchases, Number(productId));
   const insight = priceInsight(purchases, Number(productId), brand.trim());
+  const selectedProduct = products.find((p) => p.id === Number(productId));
 
   function handleProductChange(e) {
     const id = e.target.value;
@@ -167,7 +168,6 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
     const product = products.find((p) => p.id === Number(id));
     if (!product) return;
     setBrand((current) => (current === '' ? (product.preferredBrand ?? '') : current));
-    setQty((current) => (current === '' ? (product.defaultQty != null ? String(product.defaultQty) : '') : current));
   }
 
   async function handlePhoto(e) {
@@ -288,6 +288,9 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
           ))}
         </select>
       </label>
+      {selectedProduct?.packageSize && (
+        <p className="muted">Tamanho padrão: {selectedProduct.packageSize}</p>
+      )}
       <div className="row">
         <label>
           Marca (opcional)

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { itemsToBuy, purchaseOrderText } from '../utils/stock.js';
+import { isBrandExcluded, itemsToBuy, purchaseOrderText } from '../utils/stock.js';
 
 export default function ShoppingList({ products, suppliers, onBuy }) {
   const items = itemsToBuy(products);
   const [supplierId, setSupplierId] = useState('');
   const [orderText, setOrderText] = useState('');
+  const [skipped, setSkipped] = useState([]);
 
   if (items.length === 0) {
     return <p className="empty">Estoque em dia. Nada para comprar.</p>;
@@ -12,7 +13,12 @@ export default function ShoppingList({ products, suppliers, onBuy }) {
 
   async function generateOrder() {
     const supplier = suppliers.find((s) => s.id === Number(supplierId));
-    const text = purchaseOrderText(items, supplier?.name);
+    const available = supplier
+      ? items.filter((p) => !isBrandExcluded(p.preferredBrand, supplier.excludedBrands))
+      : items;
+    const excluded = supplier ? items.filter((p) => !available.includes(p)) : [];
+    setSkipped(excluded);
+    const text = purchaseOrderText(available, supplier?.name);
     setOrderText(text);
     if (navigator.share) {
       try {
@@ -38,8 +44,15 @@ export default function ShoppingList({ products, suppliers, onBuy }) {
       <section className="card">
         <h2>Gerar pedido</h2>
         <label>
-          Fornecedor (opcional, só pro cabeçalho do pedido)
-          <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          Fornecedor (opcional, filtra marcas que ele não vende)
+          <select
+            value={supplierId}
+            onChange={(e) => {
+              setSupplierId(e.target.value);
+              setOrderText('');
+              setSkipped([]);
+            }}
+          >
             <option value="">—</option>
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
@@ -47,6 +60,11 @@ export default function ShoppingList({ products, suppliers, onBuy }) {
           </select>
         </label>
         <button className="primary" onClick={generateOrder}>Gerar e compartilhar</button>
+        {skipped.length > 0 && (
+          <p className="alert">
+            Fora do pedido (fornecedor não trabalha com a marca): {skipped.map((p) => `${p.name} (${p.preferredBrand})`).join(', ')}
+          </p>
+        )}
         {orderText && <textarea className="order-text" readOnly value={orderText} />}
       </section>
 
@@ -55,7 +73,11 @@ export default function ShoppingList({ products, suppliers, onBuy }) {
           <li key={p.id} className="item low">
             <div className="item-head">
               {p.photo && <img src={p.photo} alt={p.name} className="product-thumb" />}
-              <strong>{p.name}</strong>
+              <strong>
+                {p.name}
+                {p.preferredBrand ? ` · ${p.preferredBrand}` : ''}
+                {p.packageSize ? ` · ${p.packageSize}` : ''}
+              </strong>
               <span className="badge">falta {p.missing}</span>
             </div>
             <p className="muted">tem {p.currentQty} · mínimo {p.minQty}</p>

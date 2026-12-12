@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   brandComparison,
   brandsForProduct,
+  isBrandExcluded,
   itemsToBuy,
   monthlyReport,
   monthOf,
@@ -65,6 +66,24 @@ describe('brandsForProduct', () => {
       { productId: 1, brand: '' },
     ];
     expect(brandsForProduct(purchases, 1)).toEqual(['Coral', 'Lazzuril']);
+  });
+});
+
+describe('isBrandExcluded', () => {
+  it('considera excluído quando a marca bate exatamente (ignorando maiúsculas)', () => {
+    expect(isBrandExcluded('3M', ['3m', 'Coral'])).toBe(true);
+  });
+
+  it('considera excluído quando a marca exclusa está contida na marca/código do produto', () => {
+    expect(isBrandExcluded('3M 2090', ['3M'])).toBe(true);
+  });
+
+  it('não considera excluído quando a marca não está na lista', () => {
+    expect(isBrandExcluded('Lazzuril', ['3M', 'Coral'])).toBe(false);
+  });
+
+  it('não considera excluído quando não há marca informada', () => {
+    expect(isBrandExcluded('', ['3M'])).toBe(false);
   });
 });
 

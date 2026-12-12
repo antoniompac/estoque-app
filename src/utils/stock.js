@@ -85,6 +85,14 @@ export function brandsForProduct(purchases, productId) {
   return [...new Set(brands)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+export function isBrandExcluded(brand, excludedBrands = []) {
+  if (!brand) return false;
+  const b = brand.toLowerCase();
+  return excludedBrands.some(
+    (x) => x && (b.includes(x.toLowerCase()) || x.toLowerCase().includes(b)),
+  );
+}
+
 export function purchaseOrderText(items, supplierName) {
   const header = supplierName ? `Pedido de compra - ${supplierName}` : 'Pedido de compra';
   const lines = items.map((i) => `- ${i.name}: ${i.missing} un`);

@@ -7,7 +7,7 @@ export default function ProductForm({ initial, onSave, onCancel }) {
   const [currentQty, setCurrentQty] = useState(initial?.currentQty ?? 0);
   const [photo, setPhoto] = useState(initial?.photo ?? null);
   const [preferredBrand, setPreferredBrand] = useState(initial?.preferredBrand ?? '');
-  const [defaultQty, setDefaultQty] = useState(initial?.defaultQty ?? '');
+  const [packageSize, setPackageSize] = useState(initial?.packageSize ?? '');
   const [problem, setProblem] = useState('');
 
   async function handlePhoto(e) {
@@ -33,7 +33,7 @@ export default function ProductForm({ initial, onSave, onCancel }) {
       currentQty: Number(currentQty),
       photo,
       preferredBrand: preferredBrand.trim(),
-      defaultQty: defaultQty === '' ? null : Number(defaultQty),
+      packageSize: packageSize.trim(),
     });
     if (!initial) {
       setName('');
@@ -41,7 +41,7 @@ export default function ProductForm({ initial, onSave, onCancel }) {
       setCurrentQty(0);
       setPhoto(null);
       setPreferredBrand('');
-      setDefaultQty('');
+      setPackageSize('');
     }
   }
 
@@ -70,14 +70,11 @@ export default function ProductForm({ initial, onSave, onCancel }) {
         />
       </label>
       <label>
-        Quantidade padrão de compra (opcional)
+        Tamanho/medida padrão (opcional)
         <input
-          type="number"
-          min="0"
-          inputMode="decimal"
-          value={defaultQty}
-          onChange={(e) => setDefaultQty(e.target.value)}
-          placeholder="Ex: 5"
+          value={packageSize}
+          onChange={(e) => setPackageSize(e.target.value)}
+          placeholder="Ex: 5 litros, 900 ml, 2 kg, 18x40"
         />
       </label>
       <label>

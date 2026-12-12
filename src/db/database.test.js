@@ -30,11 +30,11 @@ describe('database - produtos', () => {
     expect(product.photo).toBe('data:image/jpeg;base64,xyz');
   });
 
-  it('adiciona produto com marca preferida e quantidade padrão', async () => {
+  it('adiciona produto com marca preferida e tamanho padrão', async () => {
     const store = await freshStore();
-    await store.addProduct({ name: 'Thinner', minQty: 2, preferredBrand: 'Itaqua IT37', defaultQty: 5 });
+    await store.addProduct({ name: 'Thinner', minQty: 2, preferredBrand: 'Itaqua IT37', packageSize: '5 litros' });
     const [product] = await store.listProducts();
-    expect(product).toMatchObject({ preferredBrand: 'Itaqua IT37', defaultQty: 5 });
+    expect(product).toMatchObject({ preferredBrand: 'Itaqua IT37', packageSize: '5 litros' });
   });
 
   it('remove produto', async () => {
