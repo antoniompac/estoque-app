@@ -6,6 +6,7 @@ import ProductList from './components/ProductList.jsx';
 import ShoppingList from './components/ShoppingList.jsx';
 import PurchaseForm from './components/PurchaseForm.jsx';
 import History from './components/History.jsx';
+import Suppliers from './components/Suppliers.jsx';
 import Report from './components/Report.jsx';
 import Backup from './components/Backup.jsx';
 
@@ -13,17 +14,24 @@ export default function App() {
   const [store, setStore] = useState(null);
   const [products, setProducts] = useState([]);
   const [purchases, setPurchases] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
   const [tab, setTab] = useState('estoque');
   const [editing, setEditing] = useState(null);
+  const [editingPurchase, setEditingPurchase] = useState(null);
   const [prefill, setPrefill] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
     if (!store) return;
-    const [p, h] = await Promise.all([store.listProducts(), store.listPurchases()]);
+    const [p, h, s] = await Promise.all([
+      store.listProducts(),
+      store.listPurchases(),
+      store.listSuppliers(),
+    ]);
     setProducts(p);
     setPurchases(h);
+    setSuppliers(s);
   }, [store]);
 
   useEffect(() => {
@@ -66,12 +74,43 @@ export default function App() {
   }
 
   function buyFromList(product) {
+    setEditingPurchase(null);
     setPrefill({ productId: product.id, qty: product.missing });
     setTab('compras');
   }
 
   function savePurchase(data) {
-    run(() => store.addPurchase(data), 'Compra registrada!').then(() => setPrefill(null));
+    const done = data.id ? 'Compra atualizada!' : 'Compra registrada!';
+    run(
+      () => (data.id ? store.updatePurchase(data.id, data) : store.addPurchase(data)),
+      done,
+    ).then(() => {
+      setPrefill(null);
+      setEditingPurchase(null);
+    });
+  }
+
+  function editPurchase(purchase) {
+    setEditingPurchase(purchase);
+    setPrefill(null);
+    setTab('compras');
+  }
+
+  function deletePurchase(purchase) {
+    if (!window.confirm('Apagar esta compra do histórico? O estoque volta ao valor anterior.')) return;
+    run(() => store.deletePurchase(purchase.id), 'Compra apagada.');
+  }
+
+  function saveSupplier(id, data) {
+    run(
+      () => (id ? store.updateSupplier(id, data) : store.addSupplier(data)),
+      id ? 'Fornecedor atualizado!' : 'Fornecedor adicionado!',
+    );
+  }
+
+  function deleteSupplier(supplier) {
+    if (!window.confirm(`Apagar "${supplier.name}"? O histórico de compras é mantido.`)) return;
+    run(() => store.deleteSupplier(supplier.id), 'Fornecedor apagado.');
   }
 
   if (!store && !error) return <div className="page"><p className="empty">Abrindo...</p></div>;
@@ -114,21 +153,35 @@ export default function App() {
           </>
         )}
 
-        {tab === 'comprar' && <ShoppingList products={products} onBuy={buyFromList} />}
+        {tab === 'comprar' && (
+          <ShoppingList products={products} suppliers={suppliers} onBuy={buyFromList} />
+        )}
 
         {tab === 'compras' && (
           <>
             <section className="card">
-              <h2>Registrar compra</h2>
+              <h2>{editingPurchase ? 'Editar compra' : 'Registrar compra'}</h2>
               <PurchaseForm
-                key={prefill ? `${prefill.productId}-${prefill.qty}` : 'new'}
+                key={editingPurchase?.id ?? (prefill ? `${prefill.productId}-${prefill.qty}` : 'new')}
                 products={products}
+                suppliers={suppliers}
                 prefill={prefill}
+                initial={editingPurchase}
                 onSave={savePurchase}
+                onCancel={() => setEditingPurchase(null)}
               />
             </section>
-            <History purchases={purchases} />
+            <History purchases={purchases} onEdit={editPurchase} onDelete={deletePurchase} />
           </>
+        )}
+
+        {tab === 'fornecedores' && (
+          <Suppliers
+            suppliers={suppliers}
+            purchases={purchases}
+            onSave={saveSupplier}
+            onDelete={deleteSupplier}
+          />
         )}
 
         {tab === 'relatorio' && <Report purchases={purchases} />}

@@ -7,7 +7,7 @@ async function freshStore() {
   return createStore(db);
 }
 
-describe('database', () => {
+describe('database - produtos', () => {
   it('adiciona produto com estoque inicial zero por padrão', async () => {
     const store = await freshStore();
     const id = await store.addProduct({ name: 'Tinta Preta', minQty: 5 });
@@ -29,28 +29,104 @@ describe('database', () => {
     await store.deleteProduct(id);
     expect(await store.listProducts()).toEqual([]);
   });
+});
 
-  it('registrar compra soma ao estoque e grava histórico com total', async () => {
+describe('database - fornecedores', () => {
+  it('adiciona e lista fornecedores com marcas não vendidas', async () => {
     const store = await freshStore();
-    const id = await store.addProduct({ name: 'Verniz', minQty: 4, currentQty: 1 });
-    await store.addPurchase({ productId: id, qty: 3, unitCost: 50, date: '2026-12-05' });
+    await store.addSupplier({ name: 'Tintas SP', excludedBrands: ['Coral'] });
+    const [supplier] = await store.listSuppliers();
+    expect(supplier).toMatchObject({ name: 'Tintas SP', excludedBrands: ['Coral'] });
+  });
+
+  it('atualiza e remove fornecedor', async () => {
+    const store = await freshStore();
+    const id = await store.addSupplier({ name: 'Tintas SP', excludedBrands: [] });
+    await store.updateSupplier(id, { excludedBrands: ['Lazzuril'] });
+    expect((await store.listSuppliers())[0].excludedBrands).toEqual(['Lazzuril']);
+    await store.deleteSupplier(id);
+    expect(await store.listSuppliers()).toEqual([]);
+  });
+});
+
+describe('database - compras', () => {
+  it('registrar compra soma ao estoque e grava histórico com marca, fornecedor e foto', async () => {
+    const store = await freshStore();
+    const productId = await store.addProduct({ name: 'Verniz', minQty: 4, currentQty: 1 });
+    const supplierId = await store.addSupplier({ name: 'Tintas SP', excludedBrands: [] });
+    await store.addPurchase({
+      productId,
+      qty: 3,
+      unitCost: 50,
+      date: '2026-12-05',
+      brand: 'Lazzuril',
+      supplierId,
+      supplierName: 'Tintas SP',
+      photo: 'data:image/jpeg;base64,xyz',
+    });
     const [product] = await store.listProducts();
     const [purchase] = await store.listPurchases();
     expect(product.currentQty).toBe(4);
     expect(purchase).toMatchObject({
-      productId: id,
+      productId,
       productName: 'Verniz',
       qty: 3,
       unitCost: 50,
       total: 150,
       date: '2026-12-05',
+      brand: 'Lazzuril',
+      supplierId,
+      supplierName: 'Tintas SP',
+      photo: 'data:image/jpeg;base64,xyz',
     });
   });
 
-  it('exporta e importa backup substituindo os dados atuais', async () => {
+  it('editar compra corrigindo a data não altera o estoque', async () => {
+    const store = await freshStore();
+    const productId = await store.addProduct({ name: 'Verniz', minQty: 4, currentQty: 0 });
+    await store.addPurchase({ productId, qty: 3, unitCost: 50, date: '2026-12-05' });
+    const [purchase] = await store.listPurchases();
+
+    await store.updatePurchase(purchase.id, { ...purchase, date: '2026-12-01' });
+
+    const [updated] = await store.listPurchases();
+    const [product] = await store.listProducts();
+    expect(updated.date).toBe('2026-12-01');
+    expect(product.currentQty).toBe(3);
+  });
+
+  it('editar compra mudando a quantidade ajusta o estoque pela diferença', async () => {
+    const store = await freshStore();
+    const productId = await store.addProduct({ name: 'Verniz', minQty: 4, currentQty: 0 });
+    await store.addPurchase({ productId, qty: 3, unitCost: 50, date: '2026-12-05' });
+    const [purchase] = await store.listPurchases();
+
+    await store.updatePurchase(purchase.id, { ...purchase, qty: 5 });
+
+    const [product] = await store.listProducts();
+    expect(product.currentQty).toBe(5);
+  });
+
+  it('apagar compra devolve a quantidade comprada ao estoque', async () => {
+    const store = await freshStore();
+    const productId = await store.addProduct({ name: 'Verniz', minQty: 4, currentQty: 2 });
+    await store.addPurchase({ productId, qty: 3, unitCost: 50, date: '2026-12-05' });
+    const [purchase] = await store.listPurchases();
+
+    await store.deletePurchase(purchase.id);
+
+    const [product] = await store.listProducts();
+    expect(product.currentQty).toBe(2);
+    expect(await store.listPurchases()).toEqual([]);
+  });
+});
+
+describe('database - backup', () => {
+  it('exporta e importa backup com produtos, compras e fornecedores', async () => {
     const source = await freshStore();
-    const id = await source.addProduct({ name: 'Primer', minQty: 2 });
-    await source.addPurchase({ productId: id, qty: 2, unitCost: 30, date: '2026-11-20' });
+    const productId = await source.addProduct({ name: 'Primer', minQty: 2 });
+    const supplierId = await source.addSupplier({ name: 'Tintas SP', excludedBrands: [] });
+    await source.addPurchase({ productId, qty: 2, unitCost: 30, date: '2026-11-20', supplierId, supplierName: 'Tintas SP' });
     const backup = await source.exportAll();
 
     const target = await freshStore();
@@ -60,6 +136,7 @@ describe('database', () => {
     const products = await target.listProducts();
     expect(products.map((p) => p.name)).toEqual(['Primer']);
     expect(await target.listPurchases()).toHaveLength(1);
+    expect((await target.listSuppliers()).map((s) => s.name)).toEqual(['Tintas SP']);
   });
 
   it('rejeita importação com formato inválido sem apagar os dados', async () => {

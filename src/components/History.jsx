@@ -5,7 +5,7 @@ function formatDate(iso) {
   return `${d}/${m}/${y}`;
 }
 
-export default function History({ purchases }) {
+export default function History({ purchases, onEdit, onDelete }) {
   if (purchases.length === 0) {
     return <p className="empty">Nenhuma compra registrada.</p>;
   }
@@ -19,12 +19,18 @@ export default function History({ purchases }) {
         {sorted.map((p) => (
           <li key={p.id} className="item">
             <div className="item-head">
-              <strong>{p.productName}</strong>
+              <strong>{p.productName}{p.brand ? ` · ${p.brand}` : ''}</strong>
               <span className="muted">{formatDate(p.date)}</span>
             </div>
             <p className="muted">
               {p.qty} × {formatBRL(p.unitCost)} = <strong>{formatBRL(p.total)}</strong>
+              {p.supplierName ? ` · ${p.supplierName}` : ''}
             </p>
+            {p.photo && <img src={p.photo} alt="Foto da nota" className="receipt-thumb" />}
+            <div className="row">
+              <button onClick={() => onEdit(p)}>Editar</button>
+              <button className="danger" onClick={() => onDelete(p)}>Apagar</button>
+            </div>
           </li>
         ))}
       </ul>

@@ -265,3 +265,69 @@ th {
   color: #64748b;
   font-weight: 600;
 }
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.chip {
+  display: inline-block;
+  background: #e0f2fe;
+  color: #075985;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  margin: 2px 4px 2px 0;
+}
+
+.chip-off {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.chip-button {
+  border: none;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.receipt-preview {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.receipt-thumb {
+  max-width: 120px;
+  border-radius: 8px;
+  display: block;
+  margin-bottom: 10px;
+}
+
+.order-text {
+  width: 100%;
+  min-height: 120px;
+  margin-top: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+}
+
+.compare-row {
+  margin-bottom: 12px;
+}
+
+.compare-row:last-child {
+  margin-bottom: 0;
+}
+
+.compare-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+  color: #334155;
+}

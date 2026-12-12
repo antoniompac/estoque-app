@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { itemsToBuy, monthlyReport, previousMonth, monthOf } from './stock.js';
+import {
+  brandComparison,
+  itemsToBuy,
+  monthlyReport,
+  monthOf,
+  previousMonth,
+  purchaseOrderText,
+  supportedBrands,
+} from './stock.js';
 
 describe('itemsToBuy', () => {
   it('lista só produtos abaixo do mínimo, com a quantidade que falta', () => {
@@ -11,6 +19,55 @@ describe('itemsToBuy', () => {
     expect(itemsToBuy(products)).toEqual([
       { id: 1, name: 'Tinta Preta', minQty: 5, currentQty: 2, missing: 3 },
       { id: 3, name: 'Verniz', minQty: 4, currentQty: 0, missing: 4 },
+    ]);
+  });
+});
+
+describe('purchaseOrderText', () => {
+  it('monta um texto com os itens em falta, sem fornecedor', () => {
+    const items = [{ name: 'Tinta Preta', missing: 3 }, { name: 'Verniz', missing: 4 }];
+    expect(purchaseOrderText(items)).toBe(
+      'Pedido de compra\n\n- Tinta Preta: 3 un\n- Verniz: 4 un',
+    );
+  });
+
+  it('inclui o nome do fornecedor no cabeçalho quando informado', () => {
+    const items = [{ name: 'Tinta Preta', missing: 3 }];
+    expect(purchaseOrderText(items, 'Tintas SP')).toBe(
+      'Pedido de compra - Tintas SP\n\n- Tinta Preta: 3 un',
+    );
+  });
+});
+
+describe('supportedBrands', () => {
+  it('lista marcas distintas já compradas de um fornecedor', () => {
+    const purchases = [
+      { supplierId: 1, brand: 'Lazzuril' },
+      { supplierId: 1, brand: 'Coral' },
+      { supplierId: 1, brand: 'Lazzuril' },
+      { supplierId: 2, brand: 'Suvinil' },
+      { supplierId: 1, brand: '' },
+    ];
+    expect(supportedBrands(purchases, 1)).toEqual(['Coral', 'Lazzuril']);
+  });
+});
+
+describe('brandComparison', () => {
+  it('compara o preço médio por marca, só quando há mais de uma marca pro mesmo produto', () => {
+    const purchases = [
+      { productName: 'Tinta Preta', brand: 'Lazzuril', qty: 2, total: 100 },
+      { productName: 'Tinta Preta', brand: 'Coral', qty: 1, total: 60 },
+      { productName: 'Tinta Preta', brand: 'Lazzuril', qty: 1, total: 55 },
+      { productName: 'Verniz', brand: 'Lazzuril', qty: 1, total: 40 },
+    ];
+    expect(brandComparison(purchases)).toEqual([
+      {
+        productName: 'Tinta Preta',
+        rows: [
+          { brand: 'Lazzuril', avgUnit: 155 / 3 },
+          { brand: 'Coral', avgUnit: 60 },
+        ],
+      },
     ]);
   });
 });

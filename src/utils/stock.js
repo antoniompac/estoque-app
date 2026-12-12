@@ -29,6 +29,41 @@ export function monthlyReport(purchases, month) {
   return { total: products.reduce((sum, r) => sum + r.total, 0), products };
 }
 
+export function supportedBrands(purchases, supplierId) {
+  const brands = purchases
+    .filter((p) => p.supplierId === supplierId && p.brand)
+    .map((p) => p.brand);
+  return [...new Set(brands)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
+export function purchaseOrderText(items, supplierName) {
+  const header = supplierName ? `Pedido de compra - ${supplierName}` : 'Pedido de compra';
+  const lines = items.map((i) => `- ${i.name}: ${i.missing} un`);
+  return [header, '', ...lines].join('\n');
+}
+
+export function brandComparison(purchases) {
+  const byProduct = new Map();
+  for (const p of purchases) {
+    if (!p.brand) continue;
+    if (!byProduct.has(p.productName)) byProduct.set(p.productName, new Map());
+    const brands = byProduct.get(p.productName);
+    const row = brands.get(p.brand) ?? { qty: 0, total: 0 };
+    row.qty += p.qty;
+    row.total += p.total;
+    brands.set(p.brand, row);
+  }
+  const result = [];
+  for (const [productName, brands] of byProduct) {
+    if (brands.size < 2) continue;
+    const rows = [...brands.entries()]
+      .map(([brand, r]) => ({ brand, avgUnit: r.total / r.qty }))
+      .sort((a, b) => a.avgUnit - b.avgUnit);
+    result.push({ productName, rows });
+  }
+  return result.sort((a, b) => a.productName.localeCompare(b.productName, 'pt-BR'));
+}
+
 export function formatBRL(value) {
   return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
