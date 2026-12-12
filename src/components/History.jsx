@@ -5,34 +5,64 @@ function formatDate(iso) {
   return `${d}/${m}/${y}`;
 }
 
+function groupByReceipt(purchases) {
+  const groups = new Map();
+  for (const p of purchases) {
+    const key = p.receiptId ?? `single-${p.id}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  }
+  return [...groups.values()].sort((a, b) => {
+    const [first] = a;
+    const [second] = b;
+    return second.date.localeCompare(first.date) || second.id - first.id;
+  });
+}
+
 export default function History({ purchases, onEdit, onDelete }) {
   if (purchases.length === 0) {
     return <p className="empty">Nenhuma compra registrada.</p>;
   }
 
-  const sorted = [...purchases].sort((a, b) => (b.date.localeCompare(a.date)) || b.id - a.id);
+  const groups = groupByReceipt(purchases);
 
   return (
     <section>
       <h2>Histórico</h2>
       <ul className="list">
-        {sorted.map((p) => (
-          <li key={p.id} className="item">
-            <div className="item-head">
-              <strong>{p.productName}{p.brand ? ` · ${p.brand}` : ''}</strong>
-              <span className="muted">{formatDate(p.date)}</span>
-            </div>
-            <p className="muted">
-              {p.qty} × {formatBRL(p.unitCost)} = <strong>{formatBRL(p.total)}</strong>
-              {p.supplierName ? ` · ${p.supplierName}` : ''}
-            </p>
-            {p.photo && <img src={p.photo} alt="Foto da nota" className="receipt-thumb" />}
-            <div className="row">
-              <button onClick={() => onEdit(p)}>Editar</button>
-              <button className="danger" onClick={() => onDelete(p)}>Apagar</button>
-            </div>
-          </li>
-        ))}
+        {groups.map((items) => {
+          const [first] = items;
+          const groupTotal = items.reduce((sum, p) => sum + p.total, 0);
+          return (
+            <li key={first.receiptId ?? first.id} className="item">
+              <div className="item-head">
+                <strong>
+                  {first.supplierName ?? 'Compra'}
+                  {first.noteNumber ? ` · Nota ${first.noteNumber}` : ''}
+                </strong>
+                <span className="muted">{formatDate(first.date)}</span>
+              </div>
+              {first.photo && <img src={first.photo} alt="Foto da nota" className="receipt-thumb" />}
+              <ul className="list">
+                {items.map((p) => (
+                  <li key={p.id} className="item">
+                    <div className="item-head">
+                      <strong>{p.productName}{p.brand ? ` · ${p.brand}` : ''}</strong>
+                    </div>
+                    <p className="muted">
+                      {p.qty} × {formatBRL(p.unitCost)} = <strong>{formatBRL(p.total)}</strong>
+                    </p>
+                    <div className="row">
+                      <button onClick={() => onEdit(p)}>Editar</button>
+                      <button className="danger" onClick={() => onDelete(p)}>Apagar</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {items.length > 1 && <p className="total">Total da nota: {formatBRL(groupTotal)}</p>}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

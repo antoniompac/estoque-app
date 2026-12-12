@@ -82,7 +82,11 @@ export default function App() {
   function savePurchase(data) {
     const done = data.id ? 'Compra atualizada!' : 'Compra registrada!';
     run(
-      () => (data.id ? store.updatePurchase(data.id, data) : store.addPurchase(data)),
+      () => {
+        if (data.id) return store.updatePurchase(data.id, data);
+        if (data.multi) return store.addPurchases(data);
+        return store.addPurchase(data);
+      },
       done,
     ).then(() => {
       setPrefill(null);

@@ -107,6 +107,41 @@ describe('database - compras', () => {
     expect(product.currentQty).toBe(5);
   });
 
+  it('registrar vários itens de uma mesma nota soma estoque de cada produto e compartilha foto/data/nota', async () => {
+    const store = await freshStore();
+    const tintaId = await store.addProduct({ name: 'Tinta Preta', minQty: 2, currentQty: 0 });
+    const lixaId = await store.addProduct({ name: 'Lixa 220', minQty: 5, currentQty: 1 });
+    const supplierId = await store.addSupplier({ name: 'Tintas ABC', excludedBrands: [] });
+
+    await store.addPurchases({
+      date: '2026-12-11',
+      supplierId,
+      supplierName: 'Tintas ABC',
+      photo: 'data:image/jpeg;base64,abc',
+      noteNumber: 'Reserva 0045112',
+      items: [
+        { productId: tintaId, brand: 'Brazilian', qty: 1, unitCost: 32 },
+        { productId: lixaId, brand: 'Norton', qty: 5, unitCost: 3.9 },
+      ],
+    });
+
+    const products = await store.listProducts();
+    const purchases = await store.listPurchases();
+    expect(products.find((p) => p.id === tintaId).currentQty).toBe(1);
+    expect(products.find((p) => p.id === lixaId).currentQty).toBe(6);
+    expect(purchases).toHaveLength(2);
+    expect(purchases[0].receiptId).toBe(purchases[1].receiptId);
+    for (const p of purchases) {
+      expect(p).toMatchObject({
+        date: '2026-12-11',
+        supplierId,
+        supplierName: 'Tintas ABC',
+        photo: 'data:image/jpeg;base64,abc',
+        noteNumber: 'Reserva 0045112',
+      });
+    }
+  });
+
   it('apagar compra devolve a quantidade comprada ao estoque', async () => {
     const store = await freshStore();
     const productId = await store.addProduct({ name: 'Verniz', minQty: 4, currentQty: 2 });

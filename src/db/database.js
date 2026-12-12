@@ -87,6 +87,8 @@ export function createStore(db) {
       supplierId = null,
       supplierName = null,
       photo = null,
+      noteNumber = '',
+      receiptId = null,
     }) =>
       run(['products', 'history'], 'readwrite', async (tx) => {
         const products = tx.objectStore('products');
@@ -99,6 +101,8 @@ export function createStore(db) {
             supplierId,
             supplierName,
             photo,
+            noteNumber,
+            receiptId,
             qty,
             unitCost,
             total: qty * unitCost,
@@ -106,6 +110,33 @@ export function createStore(db) {
           }),
         );
         await req(products.put({ ...product, currentQty: product.currentQty + qty }));
+      }),
+
+    addPurchases: ({ date, supplierId = null, supplierName = null, photo = null, noteNumber = '', items }) =>
+      run(['products', 'history'], 'readwrite', async (tx) => {
+        const products = tx.objectStore('products');
+        const history = tx.objectStore('history');
+        const receiptId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        for (const item of items) {
+          const product = await req(products.get(item.productId));
+          await req(
+            history.add({
+              productId: item.productId,
+              productName: product.name,
+              brand: item.brand ?? '',
+              supplierId,
+              supplierName,
+              photo,
+              noteNumber,
+              receiptId,
+              qty: item.qty,
+              unitCost: item.unitCost,
+              total: item.qty * item.unitCost,
+              date,
+            }),
+          );
+          await req(products.put({ ...product, currentQty: product.currentQty + item.qty }));
+        }
       }),
 
     updatePurchase: (id, changes) =>
