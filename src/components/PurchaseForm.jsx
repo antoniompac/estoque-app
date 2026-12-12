@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { formatBRL, today } from '../utils/stock.js';
+import { brandsForProduct, formatBRL, today } from '../utils/stock.js';
 import { compressImage } from '../utils/image.js';
 import { moneyCandidates, recognizeText } from '../utils/ocr.js';
 
-function EditForm({ products, suppliers, initial, onSave, onCancel }) {
+function EditForm({ products, suppliers, purchases, initial, onSave, onCancel }) {
   const [productId, setProductId] = useState(initial.productId);
   const [supplierId, setSupplierId] = useState(initial.supplierId ?? '');
   const [brand, setBrand] = useState(initial.brand ?? '');
@@ -14,6 +14,7 @@ function EditForm({ products, suppliers, initial, onSave, onCancel }) {
   const [problem, setProblem] = useState('');
 
   const total = Number(qty || 0) * Number(unitCost || 0);
+  const brandOptions = brandsForProduct(purchases, Number(productId));
 
   function submit(e) {
     e.preventDefault();
@@ -49,8 +50,18 @@ function EditForm({ products, suppliers, initial, onSave, onCancel }) {
       </label>
       <div className="row">
         <label>
-          Marca
-          <input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Ex: Lazzuril" />
+          Marca (opcional)
+          <input
+            value={brand}
+            onChange={(e) => setBrand(e.target.value)}
+            placeholder="Qualquer marca"
+            list="brand-options-edit"
+          />
+          <datalist id="brand-options-edit">
+            {brandOptions.map((b) => (
+              <option key={b} value={b} />
+            ))}
+          </datalist>
         </label>
         <label>
           Fornecedor
@@ -101,7 +112,7 @@ function EditForm({ products, suppliers, initial, onSave, onCancel }) {
   );
 }
 
-export default function PurchaseForm({ products, suppliers, prefill, initial, onSave, onCancel }) {
+export default function PurchaseForm({ products, suppliers, purchases, prefill, initial, onSave, onCancel }) {
   if (products.length === 0) {
     return <p className="empty">Cadastre um produto na aba Estoque primeiro.</p>;
   }
@@ -111,6 +122,7 @@ export default function PurchaseForm({ products, suppliers, prefill, initial, on
       <EditForm
         products={products}
         suppliers={suppliers}
+        purchases={purchases}
         initial={initial}
         onSave={onSave}
         onCancel={onCancel}
@@ -119,11 +131,11 @@ export default function PurchaseForm({ products, suppliers, prefill, initial, on
   }
 
   return (
-    <NewPurchaseForm products={products} suppliers={suppliers} prefill={prefill} onSave={onSave} />
+    <NewPurchaseForm products={products} suppliers={suppliers} purchases={purchases} prefill={prefill} onSave={onSave} />
   );
 }
 
-function NewPurchaseForm({ products, suppliers, prefill, onSave }) {
+function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
   const [date, setDate] = useState(today());
   const [supplierId, setSupplierId] = useState('');
   const [noteNumber, setNoteNumber] = useState('');
@@ -139,6 +151,7 @@ function NewPurchaseForm({ products, suppliers, prefill, onSave }) {
   const [problem, setProblem] = useState('');
 
   const cartTotal = cart.reduce((sum, item) => sum + item.qty * item.unitCost, 0);
+  const brandOptions = brandsForProduct(purchases, Number(productId));
 
   async function handlePhoto(e) {
     const file = e.target.files?.[0];
@@ -260,8 +273,18 @@ function NewPurchaseForm({ products, suppliers, prefill, onSave }) {
       </label>
       <div className="row">
         <label>
-          Marca
-          <input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Ex: Lazzuril" />
+          Marca (opcional)
+          <input
+            value={brand}
+            onChange={(e) => setBrand(e.target.value)}
+            placeholder="Qualquer marca"
+            list="brand-options-new"
+          />
+          <datalist id="brand-options-new">
+            {brandOptions.map((b) => (
+              <option key={b} value={b} />
+            ))}
+          </datalist>
         </label>
         <label>
           Quantidade

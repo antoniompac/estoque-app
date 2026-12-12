@@ -36,6 +36,13 @@ export function supportedBrands(purchases, supplierId) {
   return [...new Set(brands)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+export function brandsForProduct(purchases, productId) {
+  const brands = purchases
+    .filter((p) => p.productId === productId && p.brand)
+    .map((p) => p.brand);
+  return [...new Set(brands)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
 export function purchaseOrderText(items, supplierName) {
   const header = supplierName ? `Pedido de compra - ${supplierName}` : 'Pedido de compra';
   const lines = items.map((i) => `- ${i.name}: ${i.missing} un`);

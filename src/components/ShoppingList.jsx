@@ -54,6 +54,7 @@ export default function ShoppingList({ products, suppliers, onBuy }) {
         {items.map((p) => (
           <li key={p.id} className="item low">
             <div className="item-head">
+              {p.photo && <img src={p.photo} alt={p.name} className="product-thumb" />}
               <strong>{p.name}</strong>
               <span className="badge">falta {p.missing}</span>
             </div>

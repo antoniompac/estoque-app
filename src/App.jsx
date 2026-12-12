@@ -169,6 +169,7 @@ export default function App() {
                 key={editingPurchase?.id ?? (prefill ? `${prefill.productId}-${prefill.qty}` : 'new')}
                 products={products}
                 suppliers={suppliers}
+                purchases={purchases}
                 prefill={prefill}
                 initial={editingPurchase}
                 onSave={savePurchase}

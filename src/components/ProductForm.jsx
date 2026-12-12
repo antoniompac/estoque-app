@@ -1,10 +1,23 @@
 import { useState } from 'react';
+import { compressImage } from '../utils/image.js';
 
 export default function ProductForm({ initial, onSave, onCancel }) {
   const [name, setName] = useState(initial?.name ?? '');
   const [minQty, setMinQty] = useState(initial?.minQty ?? '');
   const [currentQty, setCurrentQty] = useState(initial?.currentQty ?? 0);
+  const [photo, setPhoto] = useState(initial?.photo ?? null);
   const [problem, setProblem] = useState('');
+
+  async function handlePhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      setPhoto(await compressImage(file));
+    } catch {
+      setProblem('Não consegui processar essa foto.');
+    }
+  }
 
   function submit(e) {
     e.preventDefault();
@@ -16,11 +29,13 @@ export default function ProductForm({ initial, onSave, onCancel }) {
       name: name.trim(),
       minQty: Number(minQty),
       currentQty: Number(currentQty),
+      photo,
     });
     if (!initial) {
       setName('');
       setMinQty('');
       setCurrentQty(0);
+      setPhoto(null);
     }
   }
 
@@ -40,6 +55,11 @@ export default function ProductForm({ initial, onSave, onCancel }) {
           <input type="number" min="0" inputMode="decimal" value={currentQty} onChange={(e) => setCurrentQty(e.target.value)} />
         </label>
       </div>
+      <label>
+        Foto do produto (opcional, ajuda na conferência do estoque)
+        <input type="file" accept="image/*" capture="environment" onChange={handlePhoto} />
+      </label>
+      {photo && <img src={photo} alt={name || 'Foto do produto'} className="receipt-preview" />}
       {problem && <p className="alert">{problem}</p>}
       <div className="row">
         <button type="submit" className="primary">{initial ? 'Salvar' : 'Adicionar'}</button>

@@ -12,6 +12,7 @@ export default function ProductList({ products, onStock, onEdit, onDelete }) {
         return (
           <li key={p.id} className={low ? 'item low' : 'item'}>
             <div className="item-head">
+              {p.photo && <img src={p.photo} alt={p.name} className="product-thumb" />}
               <strong>{p.name}</strong>
               <span className="muted">mín. {p.minQty}</span>
             </div>

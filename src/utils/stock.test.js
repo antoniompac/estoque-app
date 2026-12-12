@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   brandComparison,
+  brandsForProduct,
   itemsToBuy,
   monthlyReport,
   monthOf,
@@ -49,6 +50,19 @@ describe('supportedBrands', () => {
       { supplierId: 1, brand: '' },
     ];
     expect(supportedBrands(purchases, 1)).toEqual(['Coral', 'Lazzuril']);
+  });
+});
+
+describe('brandsForProduct', () => {
+  it('lista marcas distintas já compradas de um produto específico, ignorando outros produtos', () => {
+    const purchases = [
+      { productId: 1, brand: 'Lazzuril' },
+      { productId: 1, brand: 'Coral' },
+      { productId: 1, brand: 'Lazzuril' },
+      { productId: 2, brand: 'Suvinil' },
+      { productId: 1, brand: '' },
+    ];
+    expect(brandsForProduct(purchases, 1)).toEqual(['Coral', 'Lazzuril']);
   });
 });
 

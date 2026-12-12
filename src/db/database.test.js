@@ -23,6 +23,13 @@ describe('database - produtos', () => {
     expect(product).toMatchObject({ id, name: 'Tinta Branca', minQty: 3, currentQty: 2 });
   });
 
+  it('adiciona produto com foto', async () => {
+    const store = await freshStore();
+    await store.addProduct({ name: 'Tinta Preta', minQty: 5, photo: 'data:image/jpeg;base64,xyz' });
+    const [product] = await store.listProducts();
+    expect(product.photo).toBe('data:image/jpeg;base64,xyz');
+  });
+
   it('remove produto', async () => {
     const store = await freshStore();
     const id = await store.addProduct({ name: 'Thinner', minQty: 2 });
