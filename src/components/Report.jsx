@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { brandComparison, currentMonth, formatBRL, monthlyReport, previousMonth } from '../utils/stock.js';
+import {
+  brandComparison,
+  currentMonth,
+  formatBRL,
+  monthlyReport,
+  previousMonth,
+  supplierPriceComparison,
+} from '../utils/stock.js';
 
 export default function Report({ purchases }) {
   const [month, setMonth] = useState(currentMonth());
@@ -7,6 +14,7 @@ export default function Report({ purchases }) {
   const prev = monthlyReport(purchases, previousMonth(month));
   const diff = report.total - prev.total;
   const comparison = brandComparison(purchases);
+  const bySupplier = supplierPriceComparison(purchases);
 
   return (
     <>
@@ -67,6 +75,23 @@ export default function Report({ purchases }) {
               <ul className="compare-list">
                 {c.rows.map((r) => (
                   <li key={r.brand}>{r.brand}: {formatBRL(r.avgUnit)} / un</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {bySupplier.length > 0 && (
+        <section className="card">
+          <h2>Comparação de preço por fornecedor</h2>
+          <p className="muted">Mesma marca comprada de mais de um fornecedor.</p>
+          {bySupplier.map((c) => (
+            <div key={`${c.productName}|${c.brand}`} className="compare-row">
+              <strong>{c.productName} · {c.brand}</strong>
+              <ul className="compare-list">
+                {c.rows.map((r) => (
+                  <li key={r.supplierName}>{r.supplierName}: {formatBRL(r.avgUnit)} / un</li>
                 ))}
               </ul>
             </div>

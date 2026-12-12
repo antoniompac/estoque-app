@@ -30,6 +30,13 @@ describe('database - produtos', () => {
     expect(product.photo).toBe('data:image/jpeg;base64,xyz');
   });
 
+  it('adiciona produto com marca preferida e quantidade padrão', async () => {
+    const store = await freshStore();
+    await store.addProduct({ name: 'Thinner', minQty: 2, preferredBrand: 'Itaqua IT37', defaultQty: 5 });
+    const [product] = await store.listProducts();
+    expect(product).toMatchObject({ preferredBrand: 'Itaqua IT37', defaultQty: 5 });
+  });
+
   it('remove produto', async () => {
     const store = await freshStore();
     const id = await store.addProduct({ name: 'Thinner', minQty: 2 });

@@ -1,7 +1,12 @@
 import { useState } from 'react';
-import { brandsForProduct, formatBRL, today } from '../utils/stock.js';
+import { brandsForProduct, formatBRL, priceInsight, today } from '../utils/stock.js';
 import { compressImage } from '../utils/image.js';
 import { moneyCandidates, recognizeText } from '../utils/ocr.js';
+
+function formatDateShort(iso) {
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
 
 function EditForm({ products, suppliers, purchases, initial, onSave, onCancel }) {
   const [productId, setProductId] = useState(initial.productId);
@@ -144,14 +149,26 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
   const [candidates, setCandidates] = useState([]);
   const [cart, setCart] = useState([]);
 
-  const [productId, setProductId] = useState(prefill?.productId ?? products[0]?.id ?? '');
-  const [brand, setBrand] = useState('');
-  const [qty, setQty] = useState(prefill?.qty ?? '');
+  const initialProductId = prefill?.productId ?? products[0]?.id ?? '';
+  const initialProduct = products.find((p) => p.id === Number(initialProductId));
+  const [productId, setProductId] = useState(initialProductId);
+  const [brand, setBrand] = useState(initialProduct?.preferredBrand ?? '');
+  const [qty, setQty] = useState(prefill?.qty ?? (initialProduct?.defaultQty ?? ''));
   const [unitCost, setUnitCost] = useState('');
   const [problem, setProblem] = useState('');
 
   const cartTotal = cart.reduce((sum, item) => sum + item.qty * item.unitCost, 0);
   const brandOptions = brandsForProduct(purchases, Number(productId));
+  const insight = priceInsight(purchases, Number(productId), brand.trim());
+
+  function handleProductChange(e) {
+    const id = e.target.value;
+    setProductId(id);
+    const product = products.find((p) => p.id === Number(id));
+    if (!product) return;
+    setBrand((current) => (current === '' ? (product.preferredBrand ?? '') : current));
+    setQty((current) => (current === '' ? (product.defaultQty != null ? String(product.defaultQty) : '') : current));
+  }
 
   async function handlePhoto(e) {
     const file = e.target.files?.[0];
@@ -265,7 +282,7 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
       <h3>Adicionar item</h3>
       <label>
         Produto
-        <select value={productId} onChange={(e) => setProductId(e.target.value)}>
+        <select value={productId} onChange={handleProductChange}>
           {products.map((p) => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
@@ -302,6 +319,13 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
           />
         </label>
       </div>
+      {insight && (
+        <p className="muted">
+          Última compra: {formatBRL(insight.lastUnitCost)}
+          {insight.lastSupplierName ? ` em ${insight.lastSupplierName}` : ''} ({formatDateShort(insight.lastDate)})
+          {' · '}Média ({insight.count}x): {formatBRL(insight.avgUnitCost)}
+        </p>
+      )}
       <button type="button" onClick={addItem}>+ Adicionar item à nota</button>
 
       {cart.length > 0 && (

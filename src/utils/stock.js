@@ -36,6 +36,48 @@ export function supportedBrands(purchases, supplierId) {
   return [...new Set(brands)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+export function priceInsight(purchases, productId, brand = '') {
+  const matches = purchases.filter(
+    (p) => p.productId === productId && (!brand || p.brand === brand),
+  );
+  if (matches.length === 0) return null;
+  const sorted = [...matches].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const last = sorted[0];
+  const avgUnitCost = matches.reduce((sum, p) => sum + p.unitCost, 0) / matches.length;
+  return {
+    lastUnitCost: last.unitCost,
+    lastDate: last.date,
+    lastSupplierName: last.supplierName,
+    avgUnitCost,
+    count: matches.length,
+  };
+}
+
+export function supplierPriceComparison(purchases) {
+  const byKey = new Map();
+  for (const p of purchases) {
+    if (!p.brand || !p.supplierName) continue;
+    const key = `${p.productName}|${p.brand}`;
+    if (!byKey.has(key)) byKey.set(key, { productName: p.productName, brand: p.brand, suppliers: new Map() });
+    const entry = byKey.get(key);
+    const row = entry.suppliers.get(p.supplierName) ?? { qty: 0, total: 0 };
+    row.qty += p.qty;
+    row.total += p.total;
+    entry.suppliers.set(p.supplierName, row);
+  }
+  const result = [];
+  for (const { productName, brand, suppliers } of byKey.values()) {
+    if (suppliers.size < 2) continue;
+    const rows = [...suppliers.entries()]
+      .map(([supplierName, r]) => ({ supplierName, avgUnit: r.total / r.qty }))
+      .sort((a, b) => a.avgUnit - b.avgUnit);
+    result.push({ productName, brand, rows });
+  }
+  return result.sort(
+    (a, b) => a.productName.localeCompare(b.productName, 'pt-BR') || a.brand.localeCompare(b.brand, 'pt-BR'),
+  );
+}
+
 export function brandsForProduct(purchases, productId) {
   const brands = purchases
     .filter((p) => p.productId === productId && p.brand)

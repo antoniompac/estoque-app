@@ -6,7 +6,9 @@ import {
   monthlyReport,
   monthOf,
   previousMonth,
+  priceInsight,
   purchaseOrderText,
+  supplierPriceComparison,
   supportedBrands,
 } from './stock.js';
 
@@ -63,6 +65,54 @@ describe('brandsForProduct', () => {
       { productId: 1, brand: '' },
     ];
     expect(brandsForProduct(purchases, 1)).toEqual(['Coral', 'Lazzuril']);
+  });
+});
+
+describe('priceInsight', () => {
+  const purchases = [
+    { id: 1, productId: 1, brand: 'Itaqua IT37', unitCost: 74.9, date: '2026-11-01', supplierName: 'Tintas SP' },
+    { id: 2, productId: 1, brand: 'Itaqua IT37', unitCost: 69.9, date: '2026-12-11', supplierName: 'Tintas ABC' },
+    { id: 3, productId: 1, brand: 'Outra', unitCost: 50, date: '2026-12-05', supplierName: 'Tintas SP' },
+    { id: 4, productId: 2, brand: 'Itaqua IT37', unitCost: 10, date: '2026-12-10', supplierName: 'Tintas SP' },
+  ];
+
+  it('traz a última compra e a média de preço de um produto+marca específicos', () => {
+    expect(priceInsight(purchases, 1, 'Itaqua IT37')).toEqual({
+      lastUnitCost: 69.9,
+      lastDate: '2026-12-11',
+      lastSupplierName: 'Tintas ABC',
+      avgUnitCost: (74.9 + 69.9) / 2,
+      count: 2,
+    });
+  });
+
+  it('sem marca informada, considera todas as marcas do produto', () => {
+    const insight = priceInsight(purchases, 1, '');
+    expect(insight.count).toBe(3);
+  });
+
+  it('retorna null quando não há histórico para o produto', () => {
+    expect(priceInsight(purchases, 99, '')).toBeNull();
+  });
+});
+
+describe('supplierPriceComparison', () => {
+  it('compara o preço médio da mesma marca entre fornecedores diferentes', () => {
+    const purchases = [
+      { productName: 'Thinner', brand: 'Itaqua IT37', supplierName: 'Tintas SP', qty: 1, total: 74.9 },
+      { productName: 'Thinner', brand: 'Itaqua IT37', supplierName: 'Tintas ABC', qty: 1, total: 69.9 },
+      { productName: 'Thinner', brand: 'Outra', supplierName: 'Tintas SP', qty: 1, total: 50 },
+    ];
+    expect(supplierPriceComparison(purchases)).toEqual([
+      {
+        productName: 'Thinner',
+        brand: 'Itaqua IT37',
+        rows: [
+          { supplierName: 'Tintas ABC', avgUnit: 69.9 },
+          { supplierName: 'Tintas SP', avgUnit: 74.9 },
+        ],
+      },
+    ]);
   });
 });
 

@@ -6,6 +6,8 @@ export default function ProductForm({ initial, onSave, onCancel }) {
   const [minQty, setMinQty] = useState(initial?.minQty ?? '');
   const [currentQty, setCurrentQty] = useState(initial?.currentQty ?? 0);
   const [photo, setPhoto] = useState(initial?.photo ?? null);
+  const [preferredBrand, setPreferredBrand] = useState(initial?.preferredBrand ?? '');
+  const [defaultQty, setDefaultQty] = useState(initial?.defaultQty ?? '');
   const [problem, setProblem] = useState('');
 
   async function handlePhoto(e) {
@@ -30,12 +32,16 @@ export default function ProductForm({ initial, onSave, onCancel }) {
       minQty: Number(minQty),
       currentQty: Number(currentQty),
       photo,
+      preferredBrand: preferredBrand.trim(),
+      defaultQty: defaultQty === '' ? null : Number(defaultQty),
     });
     if (!initial) {
       setName('');
       setMinQty('');
       setCurrentQty(0);
       setPhoto(null);
+      setPreferredBrand('');
+      setDefaultQty('');
     }
   }
 
@@ -55,6 +61,25 @@ export default function ProductForm({ initial, onSave, onCancel }) {
           <input type="number" min="0" inputMode="decimal" value={currentQty} onChange={(e) => setCurrentQty(e.target.value)} />
         </label>
       </div>
+      <label>
+        Marca/código preferido (opcional)
+        <input
+          value={preferredBrand}
+          onChange={(e) => setPreferredBrand(e.target.value)}
+          placeholder="Ex: Itaqua IT37"
+        />
+      </label>
+      <label>
+        Quantidade padrão de compra (opcional)
+        <input
+          type="number"
+          min="0"
+          inputMode="decimal"
+          value={defaultQty}
+          onChange={(e) => setDefaultQty(e.target.value)}
+          placeholder="Ex: 5"
+        />
+      </label>
       <label>
         Foto do produto (opcional, ajuda na conferência do estoque)
         <input type="file" accept="image/*" capture="environment" onChange={handlePhoto} />

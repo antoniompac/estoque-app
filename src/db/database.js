@@ -42,9 +42,19 @@ export function createStore(db) {
     });
 
   return {
-    addProduct: ({ name, minQty, currentQty = 0, photo = null }) =>
+    addProduct: ({ name, minQty, currentQty = 0, photo = null, preferredBrand = '', defaultQty = null }) =>
       run(['products'], 'readwrite', (tx) =>
-        req(tx.objectStore('products').add({ name, minQty, currentQty, photo, createdAt: Date.now() })),
+        req(
+          tx.objectStore('products').add({
+            name,
+            minQty,
+            currentQty,
+            photo,
+            preferredBrand,
+            defaultQty,
+            createdAt: Date.now(),
+          }),
+        ),
       ),
 
     updateProduct: (id, changes) =>
