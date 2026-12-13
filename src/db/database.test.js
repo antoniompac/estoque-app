@@ -64,7 +64,7 @@ describe('database - fornecedores', () => {
 });
 
 describe('database - compras', () => {
-  it('registrar compra soma ao estoque e grava histórico com marca, fornecedor e foto', async () => {
+  it('registrar compra soma ao estoque e grava histórico com marca, tamanho, fornecedor e foto', async () => {
     const store = await freshStore();
     const productId = await store.addProduct({ name: 'Verniz', minQty: 4, currentQty: 1 });
     const supplierId = await store.addSupplier({ name: 'Tintas SP', excludedBrands: [] });
@@ -74,6 +74,7 @@ describe('database - compras', () => {
       unitCost: 50,
       date: '2026-12-05',
       brand: 'Lazzuril',
+      packageSize: '18 litros',
       supplierId,
       supplierName: 'Tintas SP',
       photo: 'data:image/jpeg;base64,xyz',
@@ -89,6 +90,7 @@ describe('database - compras', () => {
       total: 150,
       date: '2026-12-05',
       brand: 'Lazzuril',
+      packageSize: '18 litros',
       supplierId,
       supplierName: 'Tintas SP',
       photo: 'data:image/jpeg;base64,xyz',
@@ -134,8 +136,8 @@ describe('database - compras', () => {
       photo: 'data:image/jpeg;base64,abc',
       noteNumber: 'Reserva 0045112',
       items: [
-        { productId: tintaId, brand: 'Brazilian', qty: 1, unitCost: 32 },
-        { productId: lixaId, brand: 'Norton', qty: 5, unitCost: 3.9 },
+        { productId: tintaId, brand: 'Brazilian', packageSize: '900 ml', qty: 1, unitCost: 32 },
+        { productId: lixaId, brand: 'Norton', packageSize: '18x40', qty: 5, unitCost: 3.9 },
       ],
     });
 
@@ -154,6 +156,8 @@ describe('database - compras', () => {
         noteNumber: 'Reserva 0045112',
       });
     }
+    expect(purchases.find((p) => p.productId === tintaId).packageSize).toBe('900 ml');
+    expect(purchases.find((p) => p.productId === lixaId).packageSize).toBe('18x40');
   });
 
   it('apagar compra devolve a quantidade comprada ao estoque', async () => {

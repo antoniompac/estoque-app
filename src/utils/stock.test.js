@@ -9,6 +9,7 @@ import {
   previousMonth,
   priceInsight,
   purchaseOrderText,
+  sizesForProduct,
   supplierPriceComparison,
   supportedBrands,
 } from './stock.js';
@@ -66,6 +67,19 @@ describe('brandsForProduct', () => {
       { productId: 1, brand: '' },
     ];
     expect(brandsForProduct(purchases, 1)).toEqual(['Coral', 'Lazzuril']);
+  });
+});
+
+describe('sizesForProduct', () => {
+  it('lista tamanhos distintos já comprados de um produto específico, ignorando outros produtos', () => {
+    const purchases = [
+      { productId: 1, packageSize: '5 litros' },
+      { productId: 1, packageSize: '18x40' },
+      { productId: 1, packageSize: '5 litros' },
+      { productId: 2, packageSize: '900 ml' },
+      { productId: 1, packageSize: '' },
+    ];
+    expect(sizesForProduct(purchases, 1)).toEqual(['18x40', '5 litros']);
   });
 });
 

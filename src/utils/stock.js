@@ -85,6 +85,13 @@ export function brandsForProduct(purchases, productId) {
   return [...new Set(brands)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+export function sizesForProduct(purchases, productId) {
+  const sizes = purchases
+    .filter((p) => p.productId === productId && p.packageSize)
+    .map((p) => p.packageSize);
+  return [...new Set(sizes)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
 export function isBrandExcluded(brand, excludedBrands = []) {
   if (!brand) return false;
   const b = brand.toLowerCase();

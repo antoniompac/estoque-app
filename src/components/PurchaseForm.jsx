@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { brandsForProduct, formatBRL, priceInsight, today } from '../utils/stock.js';
+import { brandsForProduct, formatBRL, priceInsight, sizesForProduct, today } from '../utils/stock.js';
 import { compressImage } from '../utils/image.js';
 import { moneyCandidates, recognizeText } from '../utils/ocr.js';
 
@@ -12,6 +12,7 @@ function EditForm({ products, suppliers, purchases, initial, onSave, onCancel })
   const [productId, setProductId] = useState(initial.productId);
   const [supplierId, setSupplierId] = useState(initial.supplierId ?? '');
   const [brand, setBrand] = useState(initial.brand ?? '');
+  const [packageSize, setPackageSize] = useState(initial.packageSize ?? '');
   const [qty, setQty] = useState(initial.qty);
   const [unitCost, setUnitCost] = useState(initial.unitCost);
   const [date, setDate] = useState(initial.date);
@@ -20,6 +21,7 @@ function EditForm({ products, suppliers, purchases, initial, onSave, onCancel })
 
   const total = Number(qty || 0) * Number(unitCost || 0);
   const brandOptions = brandsForProduct(purchases, Number(productId));
+  const sizeOptions = sizesForProduct(purchases, Number(productId));
 
   function submit(e) {
     e.preventDefault();
@@ -35,6 +37,7 @@ function EditForm({ products, suppliers, purchases, initial, onSave, onCancel })
       unitCost: Number(unitCost),
       date,
       brand: brand.trim(),
+      packageSize: packageSize.trim(),
       noteNumber: noteNumber.trim(),
       supplierId: supplierId ? Number(supplierId) : null,
       supplierName: supplier?.name ?? null,
@@ -65,6 +68,20 @@ function EditForm({ products, suppliers, purchases, initial, onSave, onCancel })
           <datalist id="brand-options-edit">
             {brandOptions.map((b) => (
               <option key={b} value={b} />
+            ))}
+          </datalist>
+        </label>
+        <label>
+          Tamanho (opcional)
+          <input
+            value={packageSize}
+            onChange={(e) => setPackageSize(e.target.value)}
+            placeholder="Ex: 5 litros, 18x40"
+            list="size-options-edit"
+          />
+          <datalist id="size-options-edit">
+            {sizeOptions.map((s) => (
+              <option key={s} value={s} />
             ))}
           </datalist>
         </label>
@@ -153,20 +170,22 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
   const initialProduct = products.find((p) => p.id === Number(initialProductId));
   const [productId, setProductId] = useState(initialProductId);
   const [brand, setBrand] = useState(initialProduct?.preferredBrand ?? '');
+  const [packageSize, setPackageSize] = useState(initialProduct?.packageSize ?? '');
   const [qty, setQty] = useState(prefill?.qty ?? '');
   const [unitCost, setUnitCost] = useState('');
   const [problem, setProblem] = useState('');
 
   const cartTotal = cart.reduce((sum, item) => sum + item.qty * item.unitCost, 0);
   const brandOptions = brandsForProduct(purchases, Number(productId));
+  const sizeOptions = sizesForProduct(purchases, Number(productId));
   const insight = priceInsight(purchases, Number(productId), brand.trim());
-  const selectedProduct = products.find((p) => p.id === Number(productId));
 
   function handleProductChange(e) {
     const id = e.target.value;
     setProductId(id);
     const product = products.find((p) => p.id === Number(id));
     setBrand(product?.preferredBrand ?? '');
+    setPackageSize(product?.packageSize ?? '');
   }
 
   async function handlePhoto(e) {
@@ -201,11 +220,13 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
         productId: Number(productId),
         productName: product?.name ?? '',
         brand: brand.trim(),
+        packageSize: packageSize.trim(),
         qty: Number(qty),
         unitCost: Number(unitCost),
       },
     ]);
     setBrand('');
+    setPackageSize('');
     setQty('');
     setUnitCost('');
   }
@@ -226,7 +247,13 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
       supplierId: supplierId ? Number(supplierId) : null,
       supplierName: supplier?.name ?? null,
       photo,
-      items: cart.map(({ productId, brand, qty, unitCost }) => ({ productId, brand, qty, unitCost })),
+      items: cart.map(({ productId, brand, packageSize, qty, unitCost }) => ({
+        productId,
+        brand,
+        packageSize,
+        qty,
+        unitCost,
+      })),
     });
     setCart([]);
     setPhoto(null);
@@ -287,9 +314,6 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
           ))}
         </select>
       </label>
-      {selectedProduct?.packageSize && (
-        <p className="muted">Tamanho padrão: {selectedProduct.packageSize}</p>
-      )}
       <div className="row">
         <label>
           Marca (opcional)
@@ -305,6 +329,22 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
             ))}
           </datalist>
         </label>
+        <label>
+          Tamanho (opcional)
+          <input
+            value={packageSize}
+            onChange={(e) => setPackageSize(e.target.value)}
+            placeholder="Ex: 5 litros, 18x40"
+            list="size-options-new"
+          />
+          <datalist id="size-options-new">
+            {sizeOptions.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+      <div className="row">
         <label>
           Quantidade
           <input type="number" min="0" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
@@ -337,7 +377,11 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
             {cart.map((item) => (
               <li key={item.key} className="item">
                 <div className="item-head">
-                  <strong>{item.productName}{item.brand ? ` · ${item.brand}` : ''}</strong>
+                  <strong>
+                    {item.productName}
+                    {item.brand ? ` · ${item.brand}` : ''}
+                    {item.packageSize ? ` · ${item.packageSize}` : ''}
+                  </strong>
                 </div>
                 <p className="muted">
                   {item.qty} × {formatBRL(item.unitCost)} = <strong>{formatBRL(item.qty * item.unitCost)}</strong>

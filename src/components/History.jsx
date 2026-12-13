@@ -47,7 +47,11 @@ export default function History({ purchases, onEdit, onDelete }) {
                 {items.map((p) => (
                   <li key={p.id} className="item">
                     <div className="item-head">
-                      <strong>{p.productName}{p.brand ? ` · ${p.brand}` : ''}</strong>
+                      <strong>
+                        {p.productName}
+                        {p.brand ? ` · ${p.brand}` : ''}
+                        {p.packageSize ? ` · ${p.packageSize}` : ''}
+                      </strong>
                     </div>
                     <p className="muted">
                       {p.qty} × {formatBRL(p.unitCost)} = <strong>{formatBRL(p.total)}</strong>
