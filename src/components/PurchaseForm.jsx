@@ -166,8 +166,7 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
     const id = e.target.value;
     setProductId(id);
     const product = products.find((p) => p.id === Number(id));
-    if (!product) return;
-    setBrand((current) => (current === '' ? (product.preferredBrand ?? '') : current));
+    setBrand(product?.preferredBrand ?? '');
   }
 
   async function handlePhoto(e) {
