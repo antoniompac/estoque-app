@@ -37,6 +37,35 @@ describe('database - produtos', () => {
     expect(product).toMatchObject({ preferredBrand: 'Itaqua IT37', packageSize: '5 litros' });
   });
 
+  it('adiciona tinta por tonalidade com marca, cor, código e tipo de compra', async () => {
+    const store = await freshStore();
+    await store.addProduct({
+      name: 'Riviera',
+      minQty: 0,
+      kind: 'tinta',
+      preferredBrand: 'Sherwin Williams',
+      color: 'Prata',
+      code: '040',
+      purchaseType: 'maquina',
+    });
+    const [product] = await store.listProducts();
+    expect(product).toMatchObject({
+      name: 'Riviera',
+      kind: 'tinta',
+      preferredBrand: 'Sherwin Williams',
+      color: 'Prata',
+      code: '040',
+      purchaseType: 'maquina',
+    });
+  });
+
+  it('produto sem kind definido é tratado como insumo por padrão', async () => {
+    const store = await freshStore();
+    const id = await store.addProduct({ name: 'Thinner', minQty: 2 });
+    const [product] = await store.listProducts();
+    expect(product).toMatchObject({ id, kind: 'insumo' });
+  });
+
   it('remove produto', async () => {
     const store = await freshStore();
     const id = await store.addProduct({ name: 'Thinner', minQty: 2 });

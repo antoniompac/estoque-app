@@ -1,5 +1,6 @@
 const TABS = [
   ['estoque', 'Estoque'],
+  ['tintas', 'Tintas'],
   ['comprar', 'Comprar'],
   ['compras', 'Compras'],
   ['fornecedores', 'Fornecedores'],

@@ -179,6 +179,11 @@ button.danger {
   white-space: nowrap;
 }
 
+.badge.ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
 .muted {
   color: #64748b;
   font-size: 14px;

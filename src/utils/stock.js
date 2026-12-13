@@ -1,6 +1,6 @@
 export function itemsToBuy(products) {
   return products
-    .filter((p) => p.currentQty < p.minQty)
+    .filter((p) => p.kind !== 'tinta' && p.currentQty < p.minQty)
     .map((p) => ({ ...p, missing: p.minQty - p.currentQty }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }

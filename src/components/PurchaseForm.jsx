@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { brandsForProduct, formatBRL, priceInsight, sizesForProduct, today } from '../utils/stock.js';
 import { compressImage } from '../utils/image.js';
-import { moneyCandidates, recognizeText } from '../utils/ocr.js';
 
 function formatDateShort(iso) {
   const [y, m, d] = iso.split('-');
@@ -162,8 +161,6 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
   const [supplierId, setSupplierId] = useState('');
   const [noteNumber, setNoteNumber] = useState('');
   const [photo, setPhoto] = useState(null);
-  const [reading, setReading] = useState(false);
-  const [candidates, setCandidates] = useState([]);
   const [cart, setCart] = useState([]);
 
   const initialProductId = prefill?.productId ?? products[0]?.id ?? '';
@@ -193,17 +190,10 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
     e.target.value = '';
     if (!file) return;
     setProblem('');
-    setCandidates([]);
     try {
-      const dataUrl = await compressImage(file);
-      setPhoto(dataUrl);
-      setReading(true);
-      const text = await recognizeText(dataUrl);
-      setCandidates(moneyCandidates(text));
+      setPhoto(await compressImage(file));
     } catch {
-      setProblem('Não consegui ler a foto automaticamente. Pode digitar os valores direto.');
-    } finally {
-      setReading(false);
+      setProblem('Não consegui processar essa foto.');
     }
   }
 
@@ -258,7 +248,6 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
     setCart([]);
     setPhoto(null);
     setNoteNumber('');
-    setCandidates([]);
   }
 
   return (
@@ -287,22 +276,6 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
         <input type="file" accept="image/*" capture="environment" onChange={handlePhoto} />
       </label>
       {photo && <img src={photo} alt="Foto da nota" className="receipt-preview" />}
-      {reading && <p className="muted">Lendo a foto...</p>}
-      {candidates.length > 0 && (
-        <div className="chips">
-          <span className="muted">Valores encontrados, toque para usar como preço unitário:</span>
-          {candidates.map((v) => (
-            <button
-              key={v}
-              type="button"
-              className="chip chip-button"
-              onClick={() => setUnitCost(String(v))}
-            >
-              {formatBRL(v)}
-            </button>
-          ))}
-        </div>
-      )}
 
       <hr />
       <h3>Adicionar item</h3>

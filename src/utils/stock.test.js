@@ -26,6 +26,16 @@ describe('itemsToBuy', () => {
       { id: 3, name: 'Verniz', minQty: 4, currentQty: 0, missing: 4 },
     ]);
   });
+
+  it('ignora tintas por tonalidade, mesmo com estoque abaixo do mínimo', () => {
+    const products = [
+      { id: 1, name: 'Tinta Preta', minQty: 5, currentQty: 2 },
+      { id: 2, name: 'Riviera', kind: 'tinta', minQty: 0, currentQty: 0 },
+    ];
+    expect(itemsToBuy(products)).toEqual([
+      { id: 1, name: 'Tinta Preta', minQty: 5, currentQty: 2, missing: 3 },
+    ]);
+  });
 });
 
 describe('purchaseOrderText', () => {

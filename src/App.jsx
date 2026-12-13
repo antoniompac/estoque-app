@@ -3,6 +3,7 @@ import { openDB, createStore } from './db/database.js';
 import Tabs from './components/Tabs.jsx';
 import ProductForm from './components/ProductForm.jsx';
 import ProductList from './components/ProductList.jsx';
+import PaintList from './components/PaintList.jsx';
 import ShoppingList from './components/ShoppingList.jsx';
 import PurchaseForm from './components/PurchaseForm.jsx';
 import History from './components/History.jsx';
@@ -17,6 +18,7 @@ export default function App() {
   const [suppliers, setSuppliers] = useState([]);
   const [tab, setTab] = useState('estoque');
   const [editing, setEditing] = useState(null);
+  const [editingPaint, setEditingPaint] = useState(null);
   const [editingPurchase, setEditingPurchase] = useState(null);
   const [prefill, setPrefill] = useState(null);
   const [message, setMessage] = useState('');
@@ -66,6 +68,14 @@ export default function App() {
       () => (editing ? store.updateProduct(editing.id, data) : store.addProduct(data)),
       done,
     ).then(() => setEditing(null));
+  }
+
+  function savePaint(data) {
+    const done = editingPaint ? 'Tinta atualizada!' : 'Tinta adicionada!';
+    run(
+      () => (editingPaint ? store.updateProduct(editingPaint.id, data) : store.addProduct(data)),
+      done,
+    ).then(() => setEditingPaint(null));
   }
 
   function deleteProduct(product) {
@@ -143,15 +153,37 @@ export default function App() {
               <h2>{editing ? 'Editar produto' : 'Novo produto'}</h2>
               <ProductForm
                 key={editing?.id ?? 'new'}
+                kind="insumo"
                 initial={editing}
                 onSave={saveProduct}
                 onCancel={() => setEditing(null)}
               />
             </section>
             <ProductList
-              products={products}
+              products={products.filter((p) => p.kind !== 'tinta')}
               onStock={(id, currentQty) => run(() => store.updateProduct(id, { currentQty }))}
               onEdit={setEditing}
+              onDelete={deleteProduct}
+            />
+          </>
+        )}
+
+        {tab === 'tintas' && (
+          <>
+            <section className="card">
+              <h2>{editingPaint ? 'Editar tinta' : 'Nova tinta'}</h2>
+              <ProductForm
+                key={editingPaint?.id ?? 'new'}
+                kind="tinta"
+                initial={editingPaint}
+                onSave={savePaint}
+                onCancel={() => setEditingPaint(null)}
+              />
+            </section>
+            <PaintList
+              products={products.filter((p) => p.kind === 'tinta')}
+              onStock={(id, currentQty) => run(() => store.updateProduct(id, { currentQty }))}
+              onEdit={setEditingPaint}
               onDelete={deleteProduct}
             />
           </>
