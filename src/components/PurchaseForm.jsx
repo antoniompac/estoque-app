@@ -1,46 +1,47 @@
 import { useState } from 'react';
 import { brandsForProduct, formatBRL, priceInsight, sizesForProduct, today } from '../utils/stock.js';
 import { compressImage } from '../utils/image.js';
+import { formatQty, parseQty, toInputText } from '../utils/numbers.js';
 
 function formatDateShort(iso) {
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
 
-function EditForm({ products, suppliers, purchases, initial, onSave, onCancel }) {
+function EditForm({ products, suppliers, purchases, photo, initial, onSave, onCancel }) {
   const [productId, setProductId] = useState(initial.productId);
   const [supplierId, setSupplierId] = useState(initial.supplierId ?? '');
   const [brand, setBrand] = useState(initial.brand ?? '');
   const [packageSize, setPackageSize] = useState(initial.packageSize ?? '');
-  const [qty, setQty] = useState(initial.qty);
-  const [unitCost, setUnitCost] = useState(initial.unitCost);
+  const [qty, setQty] = useState(toInputText(initial.qty));
+  const [unitCost, setUnitCost] = useState(toInputText(initial.unitCost));
   const [date, setDate] = useState(initial.date);
   const [noteNumber, setNoteNumber] = useState(initial.noteNumber ?? '');
   const [problem, setProblem] = useState('');
 
-  const total = Number(qty || 0) * Number(unitCost || 0);
+  const total = (parseQty(qty) || 0) * (parseQty(unitCost) || 0);
   const brandOptions = brandsForProduct(purchases, Number(productId));
   const sizeOptions = sizesForProduct(purchases, Number(productId));
+  const productGone = !products.some((p) => p.id === Number(productId));
 
   function submit(e) {
     e.preventDefault();
     if (!productId) return setProblem('Escolha um produto.');
-    if (!(Number(qty) > 0)) return setProblem('A quantidade precisa ser maior que zero.');
-    if (unitCost === '' || Number(unitCost) < 0) return setProblem('Informe o preço unitário.');
+    if (!(parseQty(qty) > 0)) return setProblem('A quantidade precisa ser maior que zero.');
+    if (Number.isNaN(parseQty(unitCost))) return setProblem('Informe o preço unitário (ex: 45,90).');
     if (!date) return setProblem('Informe a data.');
     const supplier = suppliers.find((s) => s.id === Number(supplierId));
     onSave({
       id: initial.id,
       productId: Number(productId),
-      qty: Number(qty),
-      unitCost: Number(unitCost),
+      qty: parseQty(qty),
+      unitCost: parseQty(unitCost),
       date,
       brand: brand.trim(),
       packageSize: packageSize.trim(),
       noteNumber: noteNumber.trim(),
       supplierId: supplierId ? Number(supplierId) : null,
       supplierName: supplier?.name ?? null,
-      photo: initial.photo ?? null,
       receiptId: initial.receiptId ?? null,
     });
   }
@@ -50,6 +51,7 @@ function EditForm({ products, suppliers, purchases, initial, onSave, onCancel })
       <label>
         Produto
         <select value={productId} onChange={(e) => setProductId(e.target.value)}>
+          {productGone && <option value={initial.productId}>{initial.productName} (apagado)</option>}
           {products.map((p) => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
@@ -97,15 +99,15 @@ function EditForm({ products, suppliers, purchases, initial, onSave, onCancel })
       <div className="row">
         <label>
           Quantidade
-          <input type="number" min="0" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+          <input type="text" inputMode="decimal" autoComplete="off" value={qty} onChange={(e) => setQty(e.target.value)} />
         </label>
         <label>
           Preço unitário (R$)
           <input
-            type="number"
-            min="0"
-            step="0.01"
+            type="text"
             inputMode="decimal"
+            autoComplete="off"
+            placeholder="0,00"
             value={unitCost}
             onChange={(e) => setUnitCost(e.target.value)}
           />
@@ -121,7 +123,7 @@ function EditForm({ products, suppliers, purchases, initial, onSave, onCancel })
           <input value={noteNumber} onChange={(e) => setNoteNumber(e.target.value)} placeholder="Opcional" />
         </label>
       </div>
-      {initial.photo && <img src={initial.photo} alt="Foto da nota" className="receipt-preview" />}
+      {photo && <img src={photo} alt="Foto da nota" className="receipt-preview" />}
 
       <p className="total">Total: {formatBRL(total)}</p>
       {problem && <p className="alert">{problem}</p>}
@@ -133,7 +135,7 @@ function EditForm({ products, suppliers, purchases, initial, onSave, onCancel })
   );
 }
 
-export default function PurchaseForm({ products, suppliers, purchases, prefill, initial, onSave, onCancel }) {
+export default function PurchaseForm({ products, suppliers, purchases, photos, prefill, initial, onSave, onCancel }) {
   if (products.length === 0) {
     return <p className="empty">Cadastre um produto na aba Estoque primeiro.</p>;
   }
@@ -144,6 +146,7 @@ export default function PurchaseForm({ products, suppliers, purchases, prefill, 
         products={products}
         suppliers={suppliers}
         purchases={purchases}
+        photo={initial.receiptId ? photos.get(initial.receiptId) : null}
         initial={initial}
         onSave={onSave}
         onCancel={onCancel}
@@ -168,7 +171,7 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
   const [productId, setProductId] = useState(initialProductId);
   const [brand, setBrand] = useState(initialProduct?.preferredBrand ?? '');
   const [packageSize, setPackageSize] = useState(initialProduct?.packageSize ?? '');
-  const [qty, setQty] = useState(prefill?.qty ?? '');
+  const [qty, setQty] = useState(toInputText(prefill?.qty));
   const [unitCost, setUnitCost] = useState('');
   const [problem, setProblem] = useState('');
 
@@ -199,8 +202,8 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
 
   function addItem() {
     if (!productId) return setProblem('Escolha um produto.');
-    if (!(Number(qty) > 0)) return setProblem('A quantidade precisa ser maior que zero.');
-    if (unitCost === '' || Number(unitCost) < 0) return setProblem('Informe o preço unitário.');
+    if (!(parseQty(qty) > 0)) return setProblem('A quantidade precisa ser maior que zero.');
+    if (Number.isNaN(parseQty(unitCost))) return setProblem('Informe o preço unitário (ex: 45,90).');
     setProblem('');
     const product = products.find((p) => p.id === Number(productId));
     setCart((c) => [
@@ -211,8 +214,8 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
         productName: product?.name ?? '',
         brand: brand.trim(),
         packageSize: packageSize.trim(),
-        qty: Number(qty),
-        unitCost: Number(unitCost),
+        qty: parseQty(qty),
+        unitCost: parseQty(unitCost),
       },
     ]);
     setBrand('');
@@ -320,15 +323,15 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
       <div className="row">
         <label>
           Quantidade
-          <input type="number" min="0" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+          <input type="text" inputMode="decimal" autoComplete="off" value={qty} onChange={(e) => setQty(e.target.value)} />
         </label>
         <label>
           Preço unitário (R$)
           <input
-            type="number"
-            min="0"
-            step="0.01"
+            type="text"
             inputMode="decimal"
+            autoComplete="off"
+            placeholder="0,00"
             value={unitCost}
             onChange={(e) => setUnitCost(e.target.value)}
           />
@@ -357,7 +360,7 @@ function NewPurchaseForm({ products, suppliers, purchases, prefill, onSave }) {
                   </strong>
                 </div>
                 <p className="muted">
-                  {item.qty} × {formatBRL(item.unitCost)} = <strong>{formatBRL(item.qty * item.unitCost)}</strong>
+                  {formatQty(item.qty)} × {formatBRL(item.unitCost)} = <strong>{formatBRL(item.qty * item.unitCost)}</strong>
                 </p>
                 <button type="button" className="danger" onClick={() => removeItem(item.key)}>Remover</button>
               </li>

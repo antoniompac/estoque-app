@@ -102,7 +102,11 @@ export function isBrandExcluded(brand, excludedBrands = []) {
 
 export function purchaseOrderText(items, supplierName) {
   const header = supplierName ? `Pedido de compra - ${supplierName}` : 'Pedido de compra';
-  const lines = items.map((i) => `- ${i.name}: ${i.missing} un`);
+  const lines = items.map((i) => {
+    const details = [i.preferredBrand, i.packageSize].filter(Boolean).join(' · ');
+    const qty = String(Math.round(i.missing * 1000) / 1000).replace('.', ',');
+    return `- ${i.name}${details ? ` (${details})` : ''}: ${qty} un`;
+  });
   return [header, '', ...lines].join('\n');
 }
 

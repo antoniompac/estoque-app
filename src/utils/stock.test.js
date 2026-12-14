@@ -46,6 +46,16 @@ describe('purchaseOrderText', () => {
     );
   });
 
+  it('inclui marca e tamanho de cada item para o fornecedor saber o que mandar', () => {
+    const items = [
+      { name: 'Thinner', preferredBrand: 'Itaqua IT37', packageSize: '5 litros', missing: 2 },
+      { name: 'Lixa', packageSize: '18x40', missing: 1.5 },
+    ];
+    expect(purchaseOrderText(items)).toBe(
+      'Pedido de compra\n\n- Thinner (Itaqua IT37 · 5 litros): 2 un\n- Lixa (18x40): 1,5 un',
+    );
+  });
+
   it('inclui o nome do fornecedor no cabeçalho quando informado', () => {
     const items = [{ name: 'Tinta Preta', missing: 3 }];
     expect(purchaseOrderText(items, 'Tintas SP')).toBe(

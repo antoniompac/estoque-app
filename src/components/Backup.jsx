@@ -1,23 +1,16 @@
 import { useRef } from 'react';
+import { daysSinceBackup } from '../utils/files.js';
 
-export default function Backup({ store, onDone, onError, onRestored }) {
+function lastBackupText() {
+  const days = daysSinceBackup();
+  if (days === null) return 'Nenhum backup feito neste celular ainda.';
+  if (days === 0) return 'Último backup: hoje.';
+  if (days === 1) return 'Último backup: ontem.';
+  return `Último backup: há ${days} dias.`;
+}
+
+export default function Backup({ store, protectedStorage, onExport, onError, onRestored }) {
   const fileRef = useRef(null);
-
-  async function exportData() {
-    try {
-      const data = await store.exportAll();
-      const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `estoque-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      onDone('Backup exportado!');
-    } catch (e) {
-      onError(e.message);
-    }
-  }
 
   async function importData(e) {
     const file = e.target.files?.[0];
@@ -27,8 +20,7 @@ export default function Backup({ store, onDone, onError, onRestored }) {
     try {
       const data = JSON.parse(await file.text());
       await store.importAll(data);
-      await onRestored();
-      onDone('Backup importado!');
+      await onRestored('Backup importado!');
     } catch (err) {
       onError(err.message.startsWith('Arquivo') ? err.message : 'Não foi possível ler o arquivo de backup.');
     }
@@ -38,14 +30,32 @@ export default function Backup({ store, onDone, onError, onRestored }) {
     <section className="card">
       <h2>Backup</h2>
       <p className="muted">
-        Os dados ficam só neste celular. Exporte um backup de vez em quando e guarde o arquivo
-        em outro lugar (Google Drive, e-mail, etc.).
+        Os dados ficam só neste celular. Faça backup de vez em quando: o botão abre o compartilhar do
+        celular para mandar o arquivo para o WhatsApp, Google Drive ou e-mail.
+      </p>
+      <p>
+        <strong>{lastBackupText()}</strong>
       </p>
       <div className="row">
-        <button className="primary" onClick={exportData}>Exportar backup</button>
+        <button className="primary" onClick={onExport}>Fazer backup</button>
         <button onClick={() => fileRef.current?.click()}>Importar backup</button>
-        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={importData} />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,text/plain,.json,.txt"
+          hidden
+          onChange={importData}
+        />
       </div>
+      {protectedStorage === true && (
+        <p className="muted">✓ O Chrome não vai apagar os dados do app sozinho.</p>
+      )}
+      {protectedStorage === false && (
+        <p className="muted">
+          O Chrome ainda pode apagar os dados se o celular ficar sem espaço. Instalar o app na tela
+          inicial costuma resolver; enquanto isso, mantenha o backup em dia.
+        </p>
+      )}
     </section>
   );
 }

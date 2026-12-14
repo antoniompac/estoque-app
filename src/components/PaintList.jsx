@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import QtyInput from './QtyInput.jsx';
+import { formatQty } from '../utils/numbers.js';
 
 const PURCHASE_TYPE_LABEL = { maquina: 'Feita na máquina', pronta: 'Pronta' };
 
-export default function PaintList({ products, onStock, onEdit, onDelete }) {
+export default function PaintList({ products, onSet, onEdit }) {
   const [search, setSearch] = useState('');
 
   if (products.length === 0) {
@@ -15,15 +17,19 @@ export default function PaintList({ products, onStock, onEdit, onDelete }) {
     [p.name, p.color, p.preferredBrand, p.code].some((v) => v?.toLowerCase().includes(term)),
   );
   const sorted = [...filtered].sort(
-    (a, b) => a.color.localeCompare(b.color, 'pt-BR') || a.name.localeCompare(b.name, 'pt-BR'),
+    (a, b) => (a.color ?? '').localeCompare(b.color ?? '', 'pt-BR') || a.name.localeCompare(b.name, 'pt-BR'),
   );
 
   return (
     <>
-      <label>
-        Buscar por cor, nome ou marca
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Ex: prata, Riviera, PPG" />
-      </label>
+      <input
+        className="search"
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Buscar por cor, nome ou marca"
+        aria-label="Buscar tinta"
+      />
       {sorted.length === 0 && <p className="empty">Nenhuma tinta encontrada.</p>}
       <ul className="list">
         {sorted.map((p) => {
@@ -38,23 +44,16 @@ export default function PaintList({ products, onStock, onEdit, onDelete }) {
                   {p.code ? ` · ${p.code}` : ''}
                 </strong>
                 <span className={hasStock ? 'badge ok' : 'badge'}>
-                  {hasStock ? `sobra: ${p.currentQty}` : 'sem sobra'}
+                  {hasStock ? `sobra: ${formatQty(p.currentQty)}` : 'sem sobra'}
                 </span>
               </div>
               {p.purchaseType && <p className="muted">{PURCHASE_TYPE_LABEL[p.purchaseType]}</p>}
-              <div className="row stock-row">
-                <label>
-                  Em estoque
-                  <input
-                    type="number"
-                    min="0"
-                    inputMode="decimal"
-                    value={p.currentQty}
-                    onChange={(e) => onStock(p.id, e.target.value === '' ? 0 : Number(e.target.value))}
-                  />
+              <div className="stock-row">
+                <label className="inline-label">
+                  Sobra
+                  <QtyInput value={p.currentQty} onCommit={(n) => onSet(p.id, n)} aria-label={`Sobra de ${p.name}`} />
                 </label>
-                <button onClick={() => onEdit(p)}>Editar</button>
-                <button className="danger" onClick={() => onDelete(p)}>Apagar</button>
+                <button type="button" onClick={() => onEdit(p)}>Editar</button>
               </div>
             </li>
           );

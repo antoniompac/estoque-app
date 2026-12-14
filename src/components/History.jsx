@@ -1,4 +1,5 @@
 import { formatBRL } from '../utils/stock.js';
+import { formatQty } from '../utils/numbers.js';
 
 function formatDate(iso) {
   const [y, m, d] = iso.split('-');
@@ -19,7 +20,7 @@ function groupByReceipt(purchases) {
   });
 }
 
-export default function History({ purchases, onEdit, onDelete }) {
+export default function History({ purchases, photos, onEdit, onDelete }) {
   if (purchases.length === 0) {
     return <p className="empty">Nenhuma compra registrada.</p>;
   }
@@ -33,6 +34,7 @@ export default function History({ purchases, onEdit, onDelete }) {
         {groups.map((items) => {
           const [first] = items;
           const groupTotal = items.reduce((sum, p) => sum + p.total, 0);
+          const photo = first.receiptId ? photos.get(first.receiptId) : null;
           return (
             <li key={first.receiptId ?? first.id} className="item">
               <div className="item-head">
@@ -42,7 +44,7 @@ export default function History({ purchases, onEdit, onDelete }) {
                 </strong>
                 <span className="muted">{formatDate(first.date)}</span>
               </div>
-              {first.photo && <img src={first.photo} alt="Foto da nota" className="receipt-thumb" />}
+              {photo && <img src={photo} alt="Foto da nota" className="receipt-thumb" />}
               <ul className="list">
                 {items.map((p) => (
                   <li key={p.id} className="item">
@@ -54,7 +56,7 @@ export default function History({ purchases, onEdit, onDelete }) {
                       </strong>
                     </div>
                     <p className="muted">
-                      {p.qty} × {formatBRL(p.unitCost)} = <strong>{formatBRL(p.total)}</strong>
+                      {formatQty(p.qty)} × {formatBRL(p.unitCost)} = <strong>{formatBRL(p.total)}</strong>
                     </p>
                     <div className="row">
                       <button onClick={() => onEdit(p)}>Editar</button>

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { compressImage } from '../utils/image.js';
+import { parseQty, toInputText } from '../utils/numbers.js';
 
 const PAINT_BRANDS = ['Brazilian', 'Maza', 'Sherwin Williams', 'PPG', 'Wanda', 'BT', 'Sky'];
 
-export default function ProductForm({ kind, initial, onSave, onCancel }) {
+export default function ProductForm({ kind, initial, onSave, onCancel, onDelete }) {
   const isPaint = kind === 'tinta';
   const [name, setName] = useState(initial?.name ?? '');
-  const [minQty, setMinQty] = useState(initial?.minQty ?? '');
-  const [currentQty, setCurrentQty] = useState(initial?.currentQty ?? 0);
+  const [minQty, setMinQty] = useState(toInputText(initial?.minQty));
+  const [currentQty, setCurrentQty] = useState(toInputText(initial?.currentQty ?? 0));
   const [photo, setPhoto] = useState(initial?.photo ?? null);
   const [preferredBrand, setPreferredBrand] = useState(initial?.preferredBrand ?? '');
   const [packageSize, setPackageSize] = useState(initial?.packageSize ?? '');
@@ -32,13 +33,15 @@ export default function ProductForm({ kind, initial, onSave, onCancel }) {
     if (!name.trim()) return setProblem(isPaint ? 'Informe o nome da tinta.' : 'Informe o nome do produto.');
     if (isPaint && !preferredBrand.trim()) return setProblem('Informe a marca.');
     if (isPaint && !color.trim()) return setProblem('Informe a cor.');
-    if (!isPaint && (minQty === '' || Number(minQty) < 0)) return setProblem('Informe a quantidade mínima.');
-    if (Number(currentQty) < 0) return setProblem('O estoque não pode ser negativo.');
+    const min = parseQty(minQty);
+    const stock = currentQty === '' ? 0 : parseQty(currentQty);
+    if (!isPaint && Number.isNaN(min)) return setProblem('Informe a quantidade mínima (ex: 2 ou 1,5).');
+    if (Number.isNaN(stock)) return setProblem('Estoque inválido. Use números, ex: 3 ou 1,5.');
     setProblem('');
     onSave({
       name: name.trim(),
-      minQty: isPaint ? 0 : Number(minQty),
-      currentQty: Number(currentQty),
+      minQty: isPaint ? 0 : min,
+      currentQty: stock,
       photo,
       preferredBrand: preferredBrand.trim(),
       packageSize: packageSize.trim(),
@@ -50,7 +53,7 @@ export default function ProductForm({ kind, initial, onSave, onCancel }) {
     if (!initial) {
       setName('');
       setMinQty('');
-      setCurrentQty(0);
+      setCurrentQty('0');
       setPhoto(null);
       setPreferredBrand('');
       setPackageSize('');
@@ -108,7 +111,7 @@ export default function ProductForm({ kind, initial, onSave, onCancel }) {
           </div>
           <label>
             Em estoque (sobra)
-            <input type="number" min="0" inputMode="decimal" value={currentQty} onChange={(e) => setCurrentQty(e.target.value)} />
+            <input type="text" inputMode="decimal" autoComplete="off" value={currentQty} onChange={(e) => setCurrentQty(e.target.value)} />
           </label>
         </>
       ) : (
@@ -116,11 +119,11 @@ export default function ProductForm({ kind, initial, onSave, onCancel }) {
           <div className="row">
             <label>
               Mínimo
-              <input type="number" min="0" inputMode="decimal" value={minQty} onChange={(e) => setMinQty(e.target.value)} />
+              <input type="text" inputMode="decimal" autoComplete="off" value={minQty} onChange={(e) => setMinQty(e.target.value)} />
             </label>
             <label>
               Em estoque
-              <input type="number" min="0" inputMode="decimal" value={currentQty} onChange={(e) => setCurrentQty(e.target.value)} />
+              <input type="text" inputMode="decimal" autoComplete="off" value={currentQty} onChange={(e) => setCurrentQty(e.target.value)} />
             </label>
           </div>
           <label>
@@ -151,6 +154,9 @@ export default function ProductForm({ kind, initial, onSave, onCancel }) {
         <button type="submit" className="primary">{initial ? 'Salvar' : 'Adicionar'}</button>
         {initial && (
           <button type="button" onClick={onCancel}>Cancelar</button>
+        )}
+        {initial && onDelete && (
+          <button type="button" className="danger" onClick={() => onDelete(initial)}>Apagar</button>
         )}
       </div>
     </form>

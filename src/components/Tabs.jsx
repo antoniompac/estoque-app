@@ -1,14 +1,12 @@
 const TABS = [
   ['estoque', 'Estoque'],
-  ['tintas', 'Tintas'],
   ['comprar', 'Comprar'],
   ['compras', 'Compras'],
-  ['fornecedores', 'Fornecedores'],
   ['relatorio', 'Relatório'],
-  ['backup', 'Backup'],
+  ['mais', 'Mais'],
 ];
 
-export default function Tabs({ current, onChange }) {
+export default function Tabs({ current, onChange, badges = {} }) {
   return (
     <nav className="tabs">
       {TABS.map(([id, label]) => (
@@ -18,6 +16,7 @@ export default function Tabs({ current, onChange }) {
           onClick={() => onChange(id)}
         >
           {label}
+          {badges[id] > 0 && <span className="tab-badge">{badges[id]}</span>}
         </button>
       ))}
     </nav>
