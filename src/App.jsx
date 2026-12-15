@@ -230,11 +230,13 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
   // Só o dono desfaz pelo histórico (na nuvem, o servidor também confere).
   function confirmUndo(what, item, delta) {
     const product = products.find((p) => p.id === item.productId);
-    return window.confirm(`Desfazer ${what} de ${formatQty(item.qty)} ${item.productName}?\n\n${undoEffect(product, delta)}`);
+    return window.confirm(`Desfazer ${what} de ${formatQty(Math.abs(item.qty))} ${item.productName}?\n\n${undoEffect(product, delta)}`);
   }
 
   function undoUsage(item) {
-    if (confirmUndo('a retirada', item, returnedQty(item))) run(() => store.deleteUsage(item.id), 'Retirada desfeita!');
+    const back = item.qty < 0;
+    if (!confirmUndo(back ? 'a devolução' : 'a retirada', item, returnedQty(item))) return;
+    run(() => store.deleteUsage(item.id), back ? 'Devolução desfeita!' : 'Retirada desfeita!');
   }
 
   function undoPurchase(item) {

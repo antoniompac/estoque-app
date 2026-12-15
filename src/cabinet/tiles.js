@@ -79,6 +79,23 @@ export function homeTiles(products) {
   return [...lixas, ...tintas, ...items];
 }
 
+// Botões do que saiu há pouco, do mais novo para o mais antigo: um por produto, já com o número da lixa.
+export function recentTiles(products, ids) {
+  const paints = paintTiles(products);
+  return ids
+    .map((id) => products.find((p) => p.id === id))
+    .filter(Boolean)
+    .map(
+      (product) =>
+        paints.find((t) => t.product === product) ?? {
+          key: `recente-${product.id}`,
+          title: productTitle(product),
+          photo: product.photo,
+          product,
+        },
+    );
+}
+
 // Como mostrar e falar o produto: "Lixa d’água 1200" em vez de "Lixa de agua 1200".
 export function productTitle(product) {
   if (product.kind === 'tinta') {

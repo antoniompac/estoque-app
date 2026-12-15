@@ -252,6 +252,8 @@ export function createRemoteStore(sb, shopId, cacheName = 'shop') {
 
     cabinetTake: ({ id, productId, qty, at, date }) =>
       cabinetRpc('cabinet_take', { p_id: id, p_product: productId, p_qty: qty, p_at: at, p_date: date }),
+    cabinetReturn: ({ id, productId, qty, at, date }) =>
+      cabinetRpc('cabinet_return', { p_id: id, p_product: productId, p_qty: qty, p_at: at, p_date: date }),
     cabinetUndo: (id) => cabinetRpc('cabinet_undo', { p_id: id }),
 
     addSupplier: async ({ name, excludedBrands = [] }) => {

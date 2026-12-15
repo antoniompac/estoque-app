@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeTiles, paintColor, productTitle, spoken } from './tiles.js';
+import { homeTiles, paintColor, productTitle, recentTiles, spoken } from './tiles.js';
 
 const p = (id, name, extra = {}) => ({ id, name, kind: 'insumo', preferredBrand: '', packageSize: '', photo: null, ...extra });
 
@@ -21,6 +21,14 @@ describe('botões do armário', () => {
   it('mostra a marca só quando há dois produtos com o mesmo nome', () => {
     const tiles = homeTiles([p(1, 'Verniz', { preferredBrand: 'Wanda' }), p(2, 'Verniz', { preferredBrand: 'PPG' }), p(3, 'Fita', { preferredBrand: '3M' })]);
     expect(tiles.map((t) => t.detail)).toEqual(['', 'Wanda', 'PPG']);
+  });
+  it('o que saiu há pouco vira um botão por produto, com o número da lixa e a cor da tinta', () => {
+    const products = [p(1, 'Thinner'), p(2, 'Lixa de agua 1200', { photo: 'f' }), p(3, 'Riviera', { kind: 'tinta', color: 'Prata', code: '040' })];
+    expect(recentTiles(products, [3, 99, 2, 1]).map((t) => [t.title, t.detail, t.product.id])).toEqual([
+      ['Riviera', 'Prata · 040', 3],
+      ['Lixa d’água 1200', undefined, 2],
+      ['Thinner', undefined, 1],
+    ]);
   });
   it('tintas ficam num botão só, em ordem de cor, com a cor de verdade quando não há foto', () => {
     const paint = (id, name, color, extra = {}) => p(id, name, { kind: 'tinta', color, code: '', ...extra });

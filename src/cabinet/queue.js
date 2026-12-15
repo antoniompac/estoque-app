@@ -1,4 +1,4 @@
-// Fila das retiradas do armário. Cada uma é gravada no aparelho antes de ir para a nuvem, então
+// Fila das retiradas e devoluções do armário. Cada uma é gravada no aparelho antes de ir para a nuvem, então
 // não se perde se a internet cair ou o tablet desligar. O número único (id) impede contar duas vezes.
 export function createTakeQueue({ storage, key, send, isPermanent = () => false, onChange = () => {} }) {
   let ops = read();
@@ -53,9 +53,14 @@ export function createTakeQueue({ storage, key, send, isPermanent = () => false,
       save();
       return flush();
     },
+    giveBack(item) {
+      ops.push({ ...item, op: 'return' });
+      save();
+      return flush();
+    },
     undo(id) {
       // Se nunca saiu do aparelho, basta tirar da fila. Se já tentou enviar, pode ter chegado: desfaz na nuvem.
-      const waiting = ops.find((x) => x.op === 'take' && x.id === id);
+      const waiting = ops.find((x) => x.op !== 'undo' && x.id === id);
       if (waiting && !waiting.tried) ops = ops.filter((x) => x !== waiting);
       else ops.push({ op: 'undo', id });
       save();

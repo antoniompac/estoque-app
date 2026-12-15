@@ -5,7 +5,8 @@ import Login from '../components/Login.jsx';
 import { today } from '../utils/stock.js';
 import { goFullscreen, keepAwake, leaveFullscreen, speak } from './device.js';
 import { createTakeQueue } from './queue.js';
-import { homeTiles, paintColor, productTitle, spoken } from './tiles.js';
+import { LEVELS, createRecentTakes, openedPart, usesLevel } from './returns.js';
+import { homeTiles, paintColor, productTitle, recentTiles, spoken } from './tiles.js';
 
 const DONE_MS = 8000;
 const UNDONE_MS = 3500;
@@ -16,6 +17,7 @@ const REFRESH_MS = 10 * 60000;
 const RELOAD_MS = 6 * 3600000;
 const FEW = [1, 2, 3, 4, 5];
 const MANY = Array.from({ length: 15 }, (_, i) => i + 6);
+const SEND = { take: 'cabinetTake', return: 'cabinetReturn' };
 
 const sizeOf = (text) => (text.length > 16 ? 'long' : text.length > 10 ? 'medium' : '');
 
@@ -27,8 +29,20 @@ function Picture({ photo, title, swatch }) {
 
 const swatchOf = (p) => (p.kind === 'tinta' && !p.photo ? paintColor(p.color) ?? paintColor(p.name) : null);
 
+// Desenho de uma lata com o tanto que tem dentro.
+function Can({ level }) {
+  const height = 62 * level;
+  return (
+    <svg viewBox="0 0 80 100" className="cab-can" aria-hidden="true">
+      <path d="M12 22C12 4 68 4 68 22" fill="none" stroke="#64748b" strokeWidth="4" />
+      <rect x="10" y="22" width="60" height="70" rx="6" fill="#fff" stroke="#334155" strokeWidth="5" />
+      <rect x="14" y={88 - height} width="52" height={height} fill="#15803d" />
+    </svg>
+  );
+}
+
 // Grade de botões grandes. Se não couber tudo, um botão "Ver mais" rola a lista.
-function TileGrid({ tiles, onOpen }) {
+function TileGrid({ tiles, onOpen, few = false }) {
   const scroller = useRef(null);
   const [hasMore, setHasMore] = useState(false);
   const check = useCallback(() => {
@@ -43,7 +57,7 @@ function TileGrid({ tiles, onOpen }) {
 
   return (
     <>
-      <div className="cab-grid" ref={scroller} onScroll={check}>
+      <div className={few ? 'cab-grid few' : 'cab-grid'} ref={scroller} onScroll={check}>
         {tiles.map((tile) => (
           <BigButton
             key={tile.key}
@@ -132,10 +146,14 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     createTakeQueue({
       storage: window.localStorage,
       key: `estoque.cabinet.${shopId}`,
-      send: (op) => (op.op === 'undo' ? store.cabinetUndo(op.id) : store.cabinetTake(op)),
+      send: (op) => (op.op === 'undo' ? store.cabinetUndo(op.id) : store[SEND[op.op]](op)),
       isPermanent: (e) => e.code === 'P0001',
       onChange: setPending,
     }),
+  );
+
+  const [recent] = useState(() =>
+    createRecentTakes({ storage: window.localStorage, key: `estoque.cabinet.${shopId}.recent` }),
   );
 
   useEffect(() => keepAwake(), []);
@@ -193,33 +211,58 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
 
   const tiles = useMemo(() => homeTiles(products ?? []), [products]);
 
-  function choose(product) {
+  // back: está devolvendo, não pegando.
+  function choose(product, back) {
     const title = productTitle(product);
+    if (back && usesLevel(product)) {
+      speak(`${spoken(title)}. Quanto sobrou?`);
+      return go({ name: 'level', product, title, back });
+    }
     speak(`${spoken(title)}. Quantos?`);
-    go({ name: 'qty', product, title });
+    go({ name: 'qty', product, title, back });
+  }
+
+  function startReturn() {
+    goFullscreen();
+    speak('O que você devolveu?');
+    const list = recentTiles(products ?? [], recent.productIds());
+    go(list.length > 0 ? { name: 'recent', tiles: list, back: true } : { name: 'all', back: true });
   }
 
   function openTile(tile) {
     goFullscreen();
-    if (tile.product) return choose(tile.product);
+    const { back } = screen;
+    if (tile.product) return choose(tile.product, back);
     if (tile.paints) {
       speak('Qual tinta?');
-      return go({ name: 'paints' });
+      return go({ name: 'paints', back });
     }
     speak(`${tile.title}. Qual número?`);
-    go({ name: 'grit', tile });
+    go({ name: 'grit', tile, back });
   }
 
-  function take(qty) {
+  // amount: como mostrar a quantidade quando não é um número inteiro ("Metade", "Lata aberta").
+  function finish(qty, amount = String(qty)) {
     const id = crypto.randomUUID();
-    const { product, title } = screen;
-    queue.take({ id, productId: product.id, qty, date: today(), at: new Date().toISOString() });
-    speak(`Pronto! ${qty} ${spoken(title)}.`);
-    go({ name: 'done', id, qty, title, photo: product.photo, swatch: swatchOf(product) });
+    const { product, title, back } = screen;
+    const item = { id, productId: product.id, qty, date: today(), at: new Date().toISOString() };
+    let used = null;
+    if (back) {
+      queue.giveBack(item);
+      used = recent.useUp(product.id);
+    } else {
+      queue.take(item);
+      recent.add({ id, productId: product.id });
+    }
+    const what = amount === String(qty) ? `${qty} ${title}` : `${amount} · ${title}`;
+    speak(`${back ? 'Pronto! Devolveu' : 'Pronto!'} ${spoken(what).replace(' · ', ', ')}.`);
+    go({ name: 'done', id, what, back, used, photo: product.photo, swatch: swatchOf(product) });
   }
 
   function undo() {
     queue.undo(screen.id);
+    if (screen.used) recent.add(screen.used);
+    else recent.remove(screen.id);
     speak('Tudo bem. Não contei.');
     go({ name: 'undone' });
   }
@@ -256,12 +299,10 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
   if (screen.name === 'done') {
     return (
       <div className="cab cab-done" role="status">
-        <p className="cab-ok">✓ Pronto!</p>
+        <p className="cab-ok">{screen.back ? '✓ Devolvido!' : '✓ Pronto!'}</p>
         {screen.photo && <img src={screen.photo} alt="" className="cab-photo" draggable={false} />}
         {screen.swatch && <span className="cab-photo cab-swatch" style={{ background: screen.swatch }} />}
-        <p className="cab-what">
-          {screen.qty} {screen.title}
-        </p>
+        <p className="cab-what">{screen.what}</p>
         <div className="cab-actions">
           <BigButton className="cab-undo" onPress={undo}>Errei</BigButton>
           <BigButton className="cab-next" onPress={goHome}>Certo</BigButton>
@@ -279,9 +320,56 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     );
   }
 
+  const cab = screen.back ? 'cab cab-return' : 'cab';
+
+  if (screen.name === 'recent' || screen.name === 'all') {
+    return (
+      <div className={cab}>
+        <header className="cab-head">
+          <h1>O que você devolveu?</h1>
+        </header>
+        <TileGrid key={screen.name} tiles={screen.tiles ?? tiles} onOpen={openTile} few={Boolean(screen.tiles)} />
+        <div className="cab-foot">
+          <BigButton className="cab-back" onPress={goHome}>← Voltar</BigButton>
+          {screen.name === 'recent' && (
+            <BigButton className="cab-back" onPress={() => go({ name: 'all', back: true })}>Não está aqui</BigButton>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (screen.name === 'level') {
+    return (
+      <div className={cab}>
+        <header className="cab-head">
+          <h1>Quanto sobrou?</h1>
+        </header>
+        <div className="cab-split">
+          <div className="cab-chosen">
+            <Picture photo={screen.product.photo} title={screen.title} swatch={swatchOf(screen.product)} />
+            <strong>{screen.title}</strong>
+          </div>
+          <div className="cab-numbers cab-levels">
+            {LEVELS.map(({ qty, label }) => (
+              <BigButton key={qty} className="cab-number" onPress={() => finish(qty, label)}>
+                <Can level={qty} />
+                {label}
+              </BigButton>
+            ))}
+          </div>
+        </div>
+        <div className="cab-foot">
+          <BigButton className="cab-back" onPress={goHome}>← Voltar</BigButton>
+          <BigButton className="cab-back" onPress={() => go({ ...screen, name: 'qty' })}>Mais de 1</BigButton>
+        </div>
+      </div>
+    );
+  }
+
   if (screen.name === 'paints') {
     return (
-      <div className="cab">
+      <div className={cab}>
         <header className="cab-head">
           <h1>Qual tinta?</h1>
         </header>
@@ -293,7 +381,7 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
 
   if (screen.name === 'grit') {
     return (
-      <div className="cab">
+      <div className={cab}>
         <header className="cab-head">
           <h1>Qual número?</h1>
         </header>
@@ -305,7 +393,7 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
           </div>
           <div className="cab-numbers">
             {screen.tile.grits.map((g) => (
-              <BigButton key={g.product.id} className="cab-number" onPress={() => choose(g.product)}>
+              <BigButton key={g.product.id} className="cab-number" onPress={() => choose(g.product, screen.back)}>
                 {g.label}
                 {g.detail && <small>{g.detail}</small>}
               </BigButton>
@@ -318,10 +406,14 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
   }
 
   if (screen.name === 'qty') {
+    // Tem uma lata aberta no armário: ela vira um botão, no lugar do 5 (que vai para o "Mais").
+    const opened = screen.back ? 0 : openedPart(screen.product);
+    const few = opened ? FEW.slice(0, -1) : FEW;
+    const many = opened ? [FEW.at(-1), ...MANY.slice(0, -1)] : MANY;
     return (
-      <div className="cab">
+      <div className={cab}>
         <header className="cab-head">
-          <h1>Quantos você pegou?</h1>
+          <h1>{screen.back ? 'Quantos você devolveu?' : 'Quantos você pegou?'}</h1>
         </header>
         <div className="cab-split">
           <div className="cab-chosen">
@@ -329,8 +421,14 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
             <strong>{screen.title}</strong>
           </div>
           <div className={screen.more ? 'cab-numbers many' : 'cab-numbers'}>
-            {(screen.more ? MANY : FEW).map((n) => (
-              <BigButton key={n} className="cab-number" onPress={() => take(n)}>{n}</BigButton>
+            {opened > 0 && !screen.more && (
+              <BigButton className="cab-number cab-opened" onPress={() => finish(opened, 'Lata aberta')}>
+                <Can level={opened} />
+                Lata aberta
+              </BigButton>
+            )}
+            {(screen.more ? many : few).map((n) => (
+              <BigButton key={n} className="cab-number" onPress={() => finish(n)}>{n}</BigButton>
             ))}
             {!screen.more && (
               <BigButton className="cab-number cab-plus" onPress={() => go({ ...screen, more: true })}>Mais</BigButton>
@@ -346,6 +444,7 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     <div className="cab">
       <header className="cab-head">
         <h1>O que você pegou?</h1>
+        {tiles.length > 0 && <BigButton className="cab-give" onPress={startReturn}>↩ Devolver</BigButton>}
         <Lock onOpen={openOwner} />
       </header>
       {products === null && <p className="cab-empty">{problem || 'Abrindo...'}</p>}

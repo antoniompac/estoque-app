@@ -62,6 +62,13 @@ describe('consumptionRates', () => {
     expect(consumptionRates(usage, '2026-11-05').size).toBe(0);
   });
 
+  it('desconta o que foi devolvido', () => {
+    const back = (productId, qty) => ({ productId, qty, date: '2026-11-26' });
+    const rates = consumptionRates([...usage, back(1, -1.5), back(2, -0.25), back(2, -0.75)], '2026-11-30');
+    expect(rates.get(1)).toBeCloseTo(4.5 / 30);
+    expect(rates.has(2)).toBe(false);
+  });
+
   it('considera só os últimos 90 dias', () => {
     const old = [{ productId: 1, qty: 100, date: '2026-01-01' }, ...usage];
     const rates = consumptionRates(old, '2026-11-30');

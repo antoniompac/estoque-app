@@ -76,6 +76,20 @@ describe('fila do armário', () => {
     expect(state.sent).toEqual(['take:a', 'undo:a']);
   });
 
+  it('devolução segue a mesma fila, em ordem, e também pode ser desfeita', async () => {
+    const { state, open } = setup();
+    state.online = false;
+    const q = open();
+    await q.take({ id: 'a', productId: 1, qty: 1 });
+    await q.giveBack({ id: 'b', productId: 1, qty: 0.5 });
+    await q.giveBack({ id: 'c', productId: 1, qty: 1 });
+    await q.undo('c');
+    state.online = true;
+    await q.flush();
+    await q.undo('b');
+    expect(state.sent).toEqual(['take:a', 'return:b', 'undo:b']);
+  });
+
   it('produto apagado não trava as outras retiradas', async () => {
     const { state, open } = setup();
     const q = open();

@@ -1,5 +1,5 @@
 import { formatBRL, monthlyReport, monthOf, previousMonth } from './stock.js';
-import { formatQty } from './numbers.js';
+import { formatQty, roundQty } from './numbers.js';
 
 const DAY = 86400000;
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -18,7 +18,7 @@ function formatDate(iso) {
   return `${d}/${m}/${y}`;
 }
 
-// Consumo por dia de cada produto, a partir das baixas registradas.
+// Consumo por dia de cada produto, a partir das baixas registradas. Devoluções são baixas negativas e descontam.
 // Conta do primeiro registro de baixa (de qualquer produto) até hoje, no máximo 90 dias.
 // Com menos de 7 dias de registro ainda não dá para estimar, e o mapa volta vazio.
 export function consumptionRates(usage, todayIso, windowDays = 90) {
@@ -32,7 +32,10 @@ export function consumptionRates(usage, todayIso, windowDays = 90) {
     if (age < 0 || age >= windowDays) continue;
     rates.set(u.productId, (rates.get(u.productId) ?? 0) + u.qty);
   }
-  for (const [id, total] of rates) rates.set(id, total / span);
+  for (const [id, total] of rates) {
+    if (roundQty(total) > 0) rates.set(id, total / span);
+    else rates.delete(id);
+  }
   return rates;
 }
 

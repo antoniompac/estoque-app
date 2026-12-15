@@ -39,12 +39,12 @@ export default function Activity({ usage, purchases, members, today, onUndoUsage
                 <li key={key}>
                   <div>
                     <strong>
-                      {kind === 'usage' ? '−' : '+'}
-                      {formatQty(item.qty)} {item.productName}
+                      {kind === 'usage' && item.qty > 0 ? '−' : '+'}
+                      {formatQty(Math.abs(item.qty))} {item.productName}
                     </strong>
                     <span className="muted">
                       {(kind === 'usage'
-                        ? ['Retirada', item.createdAt && timeOf(item.createdAt), names.get(item.createdBy)]
+                        ? [item.qty < 0 ? 'Devolução' : 'Retirada', item.createdAt && timeOf(item.createdAt), names.get(item.createdBy)]
                         : ['Compra', item.supplierName, formatBRL(item.total)]
                       )
                         .filter(Boolean)
@@ -54,7 +54,7 @@ export default function Activity({ usage, purchases, members, today, onUndoUsage
                   <button
                     type="button"
                     className="danger"
-                    aria-label={`Desfazer ${kind === 'usage' ? 'retirada' : 'compra'} de ${item.productName}`}
+                    aria-label={`Desfazer ${kind === 'purchase' ? 'compra' : item.qty < 0 ? 'devolução' : 'retirada'} de ${item.productName}`}
                     onClick={() => (kind === 'usage' ? onUndoUsage(item) : onUndoPurchase(item))}
                   >
                     Desfazer
