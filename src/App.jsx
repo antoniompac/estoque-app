@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { openDB, createStore } from './db/database.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Tabs from './components/Tabs.jsx';
 import Segmented from './components/Segmented.jsx';
 import ProductForm from './components/ProductForm.jsx';
@@ -11,14 +10,27 @@ import History from './components/History.jsx';
 import Suppliers from './components/Suppliers.jsx';
 import Report from './components/Report.jsx';
 import Backup from './components/Backup.jsx';
+import CloudSetup from './components/CloudSetup.jsx';
+import Team from './components/Team.jsx';
 import { itemsToBuy, today } from './utils/stock.js';
 import { consumptionRates } from './utils/analysis.js';
 import { daysSinceBackup, exportBackup, protectStorage } from './utils/files.js';
 
 const BACKUP_REMINDER_DAYS = 14;
 
-export default function App() {
-  const [store, setStore] = useState(null);
+function savedAtText(savedAt) {
+  if (!savedAt) return '';
+  const d = new Date(savedAt);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return sameDay ? ` (de hoje, ${time})` : ` (de ${d.toLocaleDateString('pt-BR')}, ${time})`;
+}
+
+// store: banco deste celular ou da nuvem (escolhido no Root). cloud: dados da conta quando está na nuvem.
+export default function App({ store, cloud = null, notice = '', onCloudReady, onSignOut }) {
+  const [loaded, setLoaded] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [savedAt, setSavedAt] = useState(null);
   const [products, setProducts] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -35,40 +47,72 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  // Várias atualizações podem estar a caminho ao mesmo tempo: só vale a mais nova.
+  const requested = useRef(0);
+  const applied = useRef(0);
+
   const refresh = useCallback(async () => {
-    if (!store) return;
-    const [p, h, s, u, f] = await Promise.all([
-      store.listProducts(),
-      store.listPurchases(),
-      store.listSuppliers(),
-      store.listUsage(),
-      store.listNotePhotos(),
-    ]);
-    setProducts(p);
-    setPurchases(h);
-    setSuppliers(s);
-    setUsage(u);
-    setPhotos(new Map(f.map((x) => [x.receiptId, x.photo])));
+    const ticket = ++requested.current;
+    const data = await store.loadAll();
+    if (ticket < applied.current) return;
+    applied.current = ticket;
+    setProducts(data.products);
+    setPurchases(data.purchases);
+    setSuppliers(data.suppliers);
+    setUsage(data.usage);
+    setPhotos(new Map(data.notePhotos.map((x) => [x.receiptId, x.photo])));
+    setOffline(Boolean(data.offline));
+    setSavedAt(data.savedAt ?? null);
+    setLoaded(true);
   }, [store]);
 
-  useEffect(() => {
-    openDB()
-      .then((db) => setStore(createStore(db)))
-      .catch(() => setError('Não foi possível abrir o armazenamento deste navegador.'));
-    protectStorage().then(setProtectedStorage);
-  }, []);
+  const refreshQuietly = useCallback(() => {
+    refresh().catch((e) => {
+      setError(e.message);
+      setLoaded(true);
+    });
+  }, [refresh]);
 
   useEffect(() => {
-    refresh().catch((e) => setError(e.message));
-  }, [refresh]);
+    refreshQuietly();
+    if (!store.cloud) protectStorage().then(setProtectedStorage);
+  }, [store, refreshQuietly]);
+
+  // Na nuvem: quando outra pessoa mexe, atualiza aqui também.
+  useEffect(() => {
+    if (!store.cloud) return undefined;
+    let timer = null;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(refreshQuietly, 400);
+    };
+    const unsubscribe = store.subscribe(soon);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') soon();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', soon);
+    window.addEventListener('focus', soon);
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', soon);
+      window.removeEventListener('focus', soon);
+    };
+  }, [store, refreshQuietly]);
 
   const rates = useMemo(() => consumptionRates(usage, today()), [usage]);
   const toBuyCount = useMemo(() => itemsToBuy(products).length, [products]);
 
-  function notify(text) {
+  function notify(text, ms = 2500) {
     setMessage(text);
-    setTimeout(() => setMessage(''), 2500);
+    setTimeout(() => setMessage(''), ms);
   }
+
+  useEffect(() => {
+    if (notice) notify(notice, 5000);
+  }, [notice]);
 
   async function run(action, okText) {
     setError('');
@@ -169,11 +213,12 @@ export default function App() {
     }
   }
 
-  if (!store && !error) return <div className="page"><p className="empty">Abrindo...</p></div>;
+  if (!loaded) return <div className="page"><p className="empty">Abrindo...</p></div>;
 
   const backupDays = daysSinceBackup();
   const backupLate =
-    products.length > 0 && (backupDays === null || backupDays >= BACKUP_REMINDER_DAYS);
+    !cloud && products.length > 0 && (backupDays === null || backupDays >= BACKUP_REMINDER_DAYS);
+  const hasData = products.length > 0 || purchases.length > 0;
   const isPaint = stockView === 'tinta';
   const shown = products.filter((p) => (isPaint ? p.kind === 'tinta' : p.kind !== 'tinta'));
 
@@ -181,12 +226,22 @@ export default function App() {
     <div className="page">
       <header className="header">
         <h1>Controle de Estoque</h1>
+        {cloud && (
+          <p className="header-sub">
+            {cloud.shopName} · {cloud.name}
+          </p>
+        )}
       </header>
 
       <Tabs current={tab} onChange={goTo} badges={{ comprar: toBuyCount }} />
 
       {message && <div className="toast" role="status">{message}</div>}
       {error && <div className="alert">{error}</div>}
+      {offline && (
+        <div className="offline-bar" role="status">
+          Sem internet: mostrando os dados da última vez{savedAtText(savedAt)}. Para salvar, conecte.
+        </div>
+      )}
 
       <main>
         {tab === 'estoque' && (
@@ -275,10 +330,14 @@ export default function App() {
             <Segmented
               options={[
                 ['fornecedores', 'Fornecedores'],
+                ['equipe', 'Equipe'],
                 ['backup', 'Backup'],
               ]}
               value={moreView}
-              onChange={setMoreView}
+              onChange={(v) => {
+                setMoreView(v);
+                setError('');
+              }}
             />
             {moreView === 'fornecedores' && (
               <Suppliers
@@ -288,9 +347,16 @@ export default function App() {
                 onDelete={deleteSupplier}
               />
             )}
+            {moreView === 'equipe' &&
+              (cloud ? (
+                <Team cloud={cloud} onSignOut={onSignOut} notify={notify} />
+              ) : (
+                <CloudSetup localStore={store} hasLocalData={hasData} onReady={onCloudReady} />
+              ))}
             {moreView === 'backup' && (
               <Backup
                 store={store}
+                cloud={cloud}
                 protectedStorage={protectedStorage}
                 onExport={backupNow}
                 onError={setError}

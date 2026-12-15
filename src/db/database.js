@@ -108,7 +108,20 @@ export function createStore(db) {
     if (left === 0) await req(tx.objectStore('notePhotos').delete(receiptId));
   }
 
-  return {
+  const store = {
+    cloud: false,
+
+    async loadAll() {
+      const [products, purchases, suppliers, usage, notePhotos] = await Promise.all([
+        store.listProducts(),
+        store.listPurchases(),
+        store.listSuppliers(),
+        store.listUsage(),
+        store.listNotePhotos(),
+      ]);
+      return { products, purchases, suppliers, usage, notePhotos, offline: false };
+    },
+
     addProduct: ({
       name,
       minQty,
@@ -309,4 +322,5 @@ export function createStore(db) {
       });
     },
   };
+  return store;
 }

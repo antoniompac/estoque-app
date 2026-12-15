@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { daysSinceBackup } from '../utils/files.js';
 
 function lastBackupText() {
@@ -9,36 +9,60 @@ function lastBackupText() {
   return `Último backup: há ${days} dias.`;
 }
 
-export default function Backup({ store, protectedStorage, onExport, onError, onRestored }) {
+export default function Backup({ store, cloud = null, protectedStorage, onExport, onError, onRestored }) {
   const fileRef = useRef(null);
+  const [progress, setProgress] = useState('');
+  const canImport = !cloud || cloud.role === 'owner';
 
   async function importData(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!window.confirm('Importar este backup vai substituir TODOS os dados atuais. Continuar?')) return;
+    const warning = cloud
+      ? 'Importar este backup vai substituir TODOS os dados da oficina, em todos os celulares. Continuar?'
+      : 'Importar este backup vai substituir TODOS os dados atuais. Continuar?';
+    if (!window.confirm(warning)) return;
+    let data;
     try {
-      const data = JSON.parse(await file.text());
-      await store.importAll(data);
+      data = JSON.parse(await file.text());
+    } catch {
+      onError('Não foi possível ler o arquivo de backup.');
+      return;
+    }
+    setProgress('Importando...');
+    try {
+      await store.importAll(data, setProgress);
       await onRestored('Backup importado!');
     } catch (err) {
-      onError(err.message.startsWith('Arquivo') ? err.message : 'Não foi possível ler o arquivo de backup.');
+      onError(err.message || 'Não foi possível importar o backup.');
+    } finally {
+      setProgress('');
     }
   }
 
   return (
     <section className="card">
       <h2>Backup</h2>
-      <p className="muted">
-        Os dados ficam só neste celular. Faça backup de vez em quando: o botão abre o compartilhar do
-        celular para mandar o arquivo para o WhatsApp, Google Drive ou e-mail.
-      </p>
+      {cloud ? (
+        <p className="muted">
+          Os dados ficam guardados na internet e aparecem em todos os celulares da oficina. Se quiser
+          uma cópia extra, o botão abre o compartilhar do celular para mandar o arquivo para o
+          WhatsApp, Google Drive ou e-mail.
+        </p>
+      ) : (
+        <p className="muted">
+          Os dados ficam só neste celular. Faça backup de vez em quando: o botão abre o compartilhar do
+          celular para mandar o arquivo para o WhatsApp, Google Drive ou e-mail.
+        </p>
+      )}
       <p>
         <strong>{lastBackupText()}</strong>
       </p>
       <div className="row">
-        <button className="primary" onClick={onExport}>Fazer backup</button>
-        <button onClick={() => fileRef.current?.click()}>Importar backup</button>
+        <button className="primary" onClick={onExport} disabled={Boolean(progress)}>Fazer backup</button>
+        {canImport && (
+          <button onClick={() => fileRef.current?.click()} disabled={Boolean(progress)}>Importar backup</button>
+        )}
         <input
           ref={fileRef}
           type="file"
@@ -47,10 +71,11 @@ export default function Backup({ store, protectedStorage, onExport, onError, onR
           onChange={importData}
         />
       </div>
-      {protectedStorage === true && (
+      {progress && <p className="muted">{progress}</p>}
+      {!cloud && protectedStorage === true && (
         <p className="muted">✓ O Chrome não vai apagar os dados do app sozinho.</p>
       )}
-      {protectedStorage === false && (
+      {!cloud && protectedStorage === false && (
         <p className="muted">
           O Chrome ainda pode apagar os dados se o celular ficar sem espaço. Instalar o app na tela
           inicial costuma resolver; enquanto isso, mantenha o backup em dia.
