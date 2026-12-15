@@ -1,15 +1,7 @@
 import { useState } from 'react';
 import QtyInput from './QtyInput.jsx';
-import { daysLeft } from '../utils/analysis.js';
+import { usageLine } from '../utils/usageLine.js';
 import { formatQty } from '../utils/numbers.js';
-
-function usageLine(product, rates) {
-  const rate = rates.get(product.id);
-  if (!rate) return null;
-  const perMonth = formatQty(Math.round(rate * 30 * 10) / 10);
-  const left = daysLeft(product, rates);
-  return `Usa ~${perMonth}/mês · ${left === 0 ? 'acabou' : `dura ~${left} dias`}`;
-}
 
 export default function ProductList({ products, rates, onSet, onAdjust, onEdit }) {
   const [search, setSearch] = useState('');

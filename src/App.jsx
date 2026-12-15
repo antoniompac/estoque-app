@@ -4,6 +4,8 @@ import Segmented from './components/Segmented.jsx';
 import ProductForm from './components/ProductForm.jsx';
 import ProductList from './components/ProductList.jsx';
 import PaintList from './components/PaintList.jsx';
+import SandpaperForm from './components/SandpaperForm.jsx';
+import SandpaperList from './components/SandpaperList.jsx';
 import ShoppingList from './components/ShoppingList.jsx';
 import PurchaseForm from './components/PurchaseForm.jsx';
 import History from './components/History.jsx';
@@ -14,9 +16,18 @@ import CloudSetup from './components/CloudSetup.jsx';
 import Team from './components/Team.jsx';
 import { itemsToBuy, today } from './utils/stock.js';
 import { consumptionRates } from './utils/analysis.js';
+import { isSandpaper } from './utils/sandpaper.js';
 import { daysSinceBackup, exportBackup, protectStorage } from './utils/files.js';
 
 const BACKUP_REMINDER_DAYS = 14;
+
+// Em qual lista do Estoque cada produto aparece, e os textos de cada lista.
+const viewOf = (product) => (product.kind === 'tinta' ? 'tinta' : isSandpaper(product) ? 'lixa' : 'insumo');
+const VIEW_TEXT = {
+  insumo: { add: 'Novo produto', edit: 'Editar produto', added: 'Produto adicionado!', updated: 'Produto atualizado!' },
+  lixa: { add: 'Nova lixa', edit: 'Editar lixa', added: 'Lixa adicionada!', updated: 'Lixa atualizada!' },
+  tinta: { add: 'Nova tinta', edit: 'Editar tinta', added: 'Tinta adicionada!', updated: 'Tinta atualizada!' },
+};
 
 function savedAtText(savedAt) {
   if (!savedAt) return '';
@@ -145,12 +156,15 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
   }
 
   async function saveProduct(data) {
-    const isPaint = data.kind === 'tinta';
-    const done = editing
-      ? isPaint ? 'Tinta atualizada!' : 'Produto atualizado!'
-      : isPaint ? 'Tinta adicionada!' : 'Produto adicionado!';
+    const view = viewOf(data);
+    const done = editing ? VIEW_TEXT[view].updated : VIEW_TEXT[view].added;
     const ok = await run(() => (editing ? store.updateProduct(editing.id, data) : store.addProduct(data)), done);
-    if (ok && editing) closeForm();
+    if (ok) {
+      // O nome decide a lista: uma lixa cadastrada em Insumos aparece em Lixas, então vai para lá.
+      setStockView(view);
+      if (editing) closeForm();
+    }
+    return ok;
   }
 
   function deleteProduct(product) {
@@ -219,8 +233,8 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
   const backupLate =
     !cloud && products.length > 0 && (backupDays === null || backupDays >= BACKUP_REMINDER_DAYS);
   const hasData = products.length > 0 || purchases.length > 0;
-  const isPaint = stockView === 'tinta';
-  const shown = products.filter((p) => (isPaint ? p.kind === 'tinta' : p.kind !== 'tinta'));
+  const shown = products.filter((p) => viewOf(p) === stockView);
+  const viewText = VIEW_TEXT[stockView];
 
   return (
     <div className="page">
@@ -259,6 +273,7 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
             <Segmented
               options={[
                 ['insumo', 'Insumos'],
+                ['lixa', 'Lixas'],
                 ['tinta', 'Tintas'],
               ]}
               value={stockView}
@@ -270,28 +285,34 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
 
             {formOpen ? (
               <section className="card">
-                <h2>{editing ? (isPaint ? 'Editar tinta' : 'Editar produto') : isPaint ? 'Nova tinta' : 'Novo produto'}</h2>
-                <ProductForm
-                  key={`${stockView}-${editing?.id ?? 'new'}`}
-                  kind={stockView}
-                  initial={editing}
-                  onSave={saveProduct}
-                  onCancel={closeForm}
-                  onDelete={deleteProduct}
-                />
+                <h2>{editing ? viewText.edit : viewText.add}</h2>
+                {stockView === 'lixa' && !editing ? (
+                  <SandpaperForm products={products} onSave={saveProduct} />
+                ) : (
+                  <ProductForm
+                    key={`${stockView}-${editing?.id ?? 'new'}`}
+                    kind={stockView === 'tinta' ? 'tinta' : 'insumo'}
+                    initial={editing}
+                    onSave={saveProduct}
+                    onCancel={closeForm}
+                    onDelete={deleteProduct}
+                  />
+                )}
                 {!editing && (
                   <button type="button" className="link" onClick={closeForm}>Fechar</button>
                 )}
               </section>
             ) : (
               <button type="button" className="add-button" onClick={() => openForm(null)}>
-                + {isPaint ? 'Nova tinta' : 'Novo produto'}
+                + {viewText.add}
               </button>
             )}
 
-            {isPaint ? (
-              <PaintList products={shown} onSet={setStock} onEdit={openForm} />
-            ) : (
+            {stockView === 'tinta' && <PaintList products={shown} onSet={setStock} onEdit={openForm} />}
+            {stockView === 'lixa' && (
+              <SandpaperList products={shown} rates={rates} onSet={setStock} onAdjust={adjustStock} onEdit={openForm} />
+            )}
+            {stockView === 'insumo' && (
               <ProductList products={shown} rates={rates} onSet={setStock} onAdjust={adjustStock} onEdit={openForm} />
             )}
           </>

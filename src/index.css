@@ -598,3 +598,60 @@ table + table {
 button:disabled {
   opacity: 0.5;
 }
+
+.sand-card .item-head {
+  align-items: center;
+}
+
+.sand-card h2 {
+  margin: 0;
+}
+
+.sand-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 8px 8px;
+  border-top: 1px solid #e2e8f0;
+  border-left: 4px solid transparent;
+}
+
+.sand-row.low {
+  border-left-color: #f97316;
+}
+
+.sand-row .stepper button {
+  flex-basis: 44px;
+}
+
+.sand-row .stepper input {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+.sand-name {
+  flex: 0 0 56px;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.sand-name .muted {
+  font-size: 13px;
+}
+
+.sand-row > button {
+  flex: 0 0 auto;
+}
+
+.sand-usage {
+  flex: 1 0 100%;
+  margin: 0;
+}
