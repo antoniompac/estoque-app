@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createTakeQueue } from './queue.js';
+import { createTakeQueue, withPending } from './queue.js';
 
 function setup({ saved } = {}) {
   const data = new Map(saved ? [['q', saved]] : []);
   const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
-  const state = { online: true, sent: [], data };
+  const state = { online: true, sent: [], settled: [], waiting: [], data };
   const open = () =>
     createTakeQueue({
       storage,
@@ -16,6 +16,10 @@ function setup({ saved } = {}) {
         if (op.productId === 999) throw Object.assign(new Error('Produto não encontrado.'), { code: 'P0001' });
         state.sent.push(`${op.op}:${op.id}`);
       },
+      onChange: (ops) => {
+        state.waiting = ops;
+      },
+      onSent: (op) => state.settled.push(op),
     });
   return { state, open };
 }
@@ -97,6 +101,34 @@ describe('fila do armário', () => {
     await q.take({ id: 'a', productId: 1, qty: 1 });
     expect(state.sent).toEqual(['take:a']);
     expect(q.size()).toBe(0);
+  });
+
+  it('mostra o estoque já com o que ainda não foi para a nuvem', async () => {
+    const { state, open } = setup();
+    const products = [{ id: 1, currentQty: 2 }, { id: 2, currentQty: 1 }, { id: 3, currentQty: 7 }];
+    const shown = () => withPending(products, state.waiting).map((p) => p.currentQty);
+    state.online = false;
+    const q = open();
+    expect(withPending(products, [])).toBe(products);
+    await q.take({ id: 'a', productId: 1, qty: 1 });
+    await q.giveBack({ id: 'b', productId: 1, qty: 0.5 });
+    await q.take({ id: 'c', productId: 2, qty: 5 });
+    expect(shown()).toEqual([1.5, 0, 7]);
+    await q.undo('b', { productId: 1, change: -0.5 });
+    await q.undo('c', { productId: 2, change: 5 });
+    expect(shown()).toEqual([1, 1, 7]);
+    expect(withPending(products, state.waiting)[2]).toBe(products[2]);
+  });
+
+  it('avisa o que chegou na nuvem, para o número não piscar, e não avisa o que foi recusado', async () => {
+    const { state, open } = setup();
+    const q = open();
+    await q.take({ id: 'a', productId: 1, qty: 1 });
+    await q.take({ id: 'x', productId: 999, qty: 1 });
+    await q.undo('a', { productId: 1, change: 1 });
+    expect(state.settled.map((op) => op.id)).toEqual(['a', 'a']);
+    expect(withPending([{ id: 1, currentQty: 2 }], state.settled)[0].currentQty).toBe(2);
+    expect(state.waiting).toEqual([]);
   });
 
   it('registro estragado no aparelho não impede de abrir', () => {

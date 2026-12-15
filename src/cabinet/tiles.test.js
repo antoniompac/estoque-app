@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeTiles, paintColor, productTitle, recentTiles, spoken } from './tiles.js';
+import { cans, homeTiles, paintColor, paintRows, productTitle, recentTiles, spoken } from './tiles.js';
 
 const p = (id, name, extra = {}) => ({ id, name, kind: 'insumo', preferredBrand: '', packageSize: '', photo: null, ...extra });
 
@@ -46,6 +46,29 @@ describe('botões do armário', () => {
       ['Riviera', 'Prata · 040', '#c3c8ce'],
     ]);
     expect(homeTiles([p(1, 'Fita')]).some((t) => t.paints)).toBe(false);
+  });
+  it('lista de tintas: as que têm lata primeiro, com quantas há; as que acabaram no fim', () => {
+    const paint = (id, name, color, currentQty) => p(id, name, { kind: 'tinta', color, code: '', currentQty });
+    const rows = paintRows([
+      p(9, 'Thinner', { currentQty: 4 }),
+      paint(1, 'Riviera', 'Prata', 2),
+      paint(2, 'Glacial', 'Azul', 0),
+      paint(3, 'Eclipse', 'Preto', 1),
+      paint(4, 'Vulcano', 'Cinza', 0.25),
+      paint(5, 'Amazon', 'Verde', 2.5),
+    ]);
+    expect(rows.map((r) => [r.title, r.stock, r.opened, r.gone])).toEqual([
+      ['Vulcano', 'Lata aberta', '', false],
+      ['Riviera', '2 latas', '', false],
+      ['Eclipse', '1 lata', '', false],
+      ['Amazon', '2 latas', '+ 1 aberta', false],
+      ['Glacial', 'Acabou', '', true],
+    ]);
+    expect(rows[1].product.id).toBe(1);
+    expect(paintRows([p(9, 'Thinner')])).toEqual([]);
+  });
+  it('conta latas no singular e no plural', () => {
+    expect([1, 2, 10].map(cans)).toEqual(['1 lata', '2 latas', '10 latas']);
   });
   it('reconhece a cor escrita de jeitos diferentes', () => {
     expect(paintColor('Cinza Grafite')).toBe('#3f4650');

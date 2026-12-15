@@ -4,22 +4,25 @@ import BigButton, { markScreenChange } from './BigButton.jsx';
 import Login from '../components/Login.jsx';
 import { today } from '../utils/stock.js';
 import { goFullscreen, keepAwake, leaveFullscreen, speak } from './device.js';
-import { createTakeQueue } from './queue.js';
+import { createTakeQueue, withPending } from './queue.js';
 import { LEVELS, createRecentTakes, openedPart, usesLevel } from './returns.js';
-import { homeTiles, paintColor, productTitle, recentTiles, spoken } from './tiles.js';
+import { cans, homeTiles, paintColor, paintRows, productTitle, recentTiles, spoken } from './tiles.js';
 
 const DONE_MS = 8000;
 const UNDONE_MS = 3500;
 const IDLE_MS = 60000;
 const HOLD_MS = 3000;
 const RETRY_MS = 20000;
+const REFRESH_SOON_MS = 800;
 const REFRESH_MS = 10 * 60000;
 const RELOAD_MS = 6 * 3600000;
 const FEW = [1, 2, 3, 4, 5];
 const MANY = Array.from({ length: 15 }, (_, i) => i + 6);
 const SEND = { take: 'cabinetTake', return: 'cabinetReturn' };
 
-const sizeOf = (text) => (text.length > 16 ? 'long' : text.length > 10 ? 'medium' : '');
+// wide: tem uma palavra comprida, que não dá para quebrar em duas linhas.
+const sizeOf = (text) =>
+  [text.length > 16 ? 'long' : text.length > 10 ? 'medium' : '', text.split(/\s+/).some((w) => w.length > 10) ? 'wide' : ''].join(' ');
 
 function Picture({ photo, title, swatch }) {
   if (photo) return <img src={photo} alt="" draggable={false} />;
@@ -27,7 +30,8 @@ function Picture({ photo, title, swatch }) {
   return <span className="cab-letter" aria-hidden="true">{title.slice(0, 1)}</span>;
 }
 
-const swatchOf = (p) => (p.kind === 'tinta' && !p.photo ? paintColor(p.color) ?? paintColor(p.name) : null);
+const isPaint = (p) => p.kind === 'tinta';
+const swatchOf = (p) => (isPaint(p) && !p.photo ? paintColor(p.color) ?? paintColor(p.name) : null);
 
 // Desenho de uma lata com o tanto que tem dentro.
 function Can({ level }) {
@@ -41,48 +45,92 @@ function Can({ level }) {
   );
 }
 
-// Grade de botões grandes. Se não couber tudo, um botão "Ver mais" rola a lista.
-function TileGrid({ tiles, onOpen, few = false }) {
+// Lista que, se não couber toda, ganha um botão "Ver mais" para rolar. No fim ele vira "Voltar ao começo",
+// sem sumir: se sumisse, a lista andaria debaixo do dedo.
+function Scroller({ className, items, children }) {
   const scroller = useRef(null);
-  const [hasMore, setHasMore] = useState(false);
+  const button = useRef(null);
+  const [more, setMore] = useState(null);
   const check = useCallback(() => {
     const el = scroller.current;
-    setHasMore(Boolean(el) && el.scrollHeight - el.scrollTop - el.clientHeight > 24);
+    if (!el) return;
+    // A altura da lista sem o botão, para ele não aparecer só por causa dele mesmo.
+    const room = button.current ? button.current.getBoundingClientRect().bottom - el.getBoundingClientRect().top : el.clientHeight;
+    if (el.scrollHeight - room <= 24) setMore(null);
+    else setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 24 ? 'down' : 'top');
   }, []);
   useEffect(() => {
     check();
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
-  }, [check, tiles]);
+  }, [check, items]);
 
   return (
     <>
-      <div className={few ? 'cab-grid few' : 'cab-grid'} ref={scroller} onScroll={check}>
-        {tiles.map((tile) => (
+      <div className={className} ref={scroller} onScroll={check}>
+        {children}
+      </div>
+      {more && (
+        <div className="cab-more-box" ref={button}>
           <BigButton
-            key={tile.key}
-            className={tile.photo || tile.swatch || tile.rainbow ? 'cab-tile' : 'cab-tile no-photo'}
-            onPress={() => onOpen(tile)}
+            className={more === 'down' ? 'cab-more' : 'cab-more top'}
+            onPress={() => {
+              const el = scroller.current;
+              el.scrollTo({ top: more === 'down' ? el.scrollTop + el.clientHeight * 0.8 : 0, behavior: 'smooth' });
+            }}
           >
-            {tile.photo && <img src={tile.photo} alt="" draggable={false} />}
-            {tile.swatch && <span className="cab-paint" style={{ background: tile.swatch }} />}
-            {tile.rainbow && <span className="cab-paint cab-rainbow" />}
-            <span className={`cab-name ${sizeOf(tile.title)}`}>
-              {tile.title}
-              {tile.detail && <small>{tile.detail}</small>}
+            {more === 'down' ? '↓ Ver mais' : '↑ Voltar ao começo'}
+          </BigButton>
+        </div>
+      )}
+    </>
+  );
+}
+
+// Grade de botões grandes.
+function TileGrid({ tiles, onOpen, few = false }) {
+  return (
+    <Scroller className={few ? 'cab-grid few' : 'cab-grid'} items={tiles}>
+      {tiles.map((tile) => (
+        <BigButton
+          key={tile.key}
+          className={tile.photo || tile.swatch || tile.rainbow ? 'cab-tile' : 'cab-tile no-photo'}
+          onPress={() => onOpen(tile)}
+        >
+          {tile.photo && <img src={tile.photo} alt="" draggable={false} />}
+          {tile.swatch && <span className="cab-paint" style={{ background: tile.swatch }} />}
+          {tile.rainbow && <span className="cab-paint cab-rainbow" />}
+          <span className={`cab-name ${sizeOf(tile.title)}`}>
+            {tile.title}
+            {tile.detail && <small>{tile.detail}</small>}
+          </span>
+        </BigButton>
+      ))}
+    </Scroller>
+  );
+}
+
+// Tintas sempre à vista na tela inicial, com quantas latas há de cada uma.
+function PaintList({ rows, onOpen }) {
+  return (
+    <section className="cab-paints">
+      <h2>Tintas</h2>
+      <Scroller className="cab-rows" items={rows}>
+        {rows.map((row) => (
+          <BigButton key={row.key} className={row.gone ? 'cab-row gone' : 'cab-row'} onPress={() => onOpen(row)}>
+            <Picture photo={row.photo} title={row.title} swatch={row.swatch} />
+            <span className="cab-row-name">
+              {row.title}
+              {row.detail && <small>{row.detail}</small>}
+            </span>
+            <span className="cab-row-stock">
+              {row.stock}
+              {row.opened && <small>{row.opened}</small>}
             </span>
           </BigButton>
         ))}
-      </div>
-      {hasMore && (
-        <BigButton
-          className="cab-more"
-          onPress={() => scroller.current.scrollBy({ top: scroller.current.clientHeight * 0.8, behavior: 'smooth' })}
-        >
-          ↓ Ver mais
-        </BigButton>
-      )}
-    </>
+      </Scroller>
+    </section>
   );
 }
 
@@ -123,7 +171,10 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
   const [products, setProducts] = useState(null);
   const [problem, setProblem] = useState('');
   const [screen, setScreen] = useState({ name: 'home' });
-  const [pending, setPending] = useState(0);
+  // O que foi registrado aqui e ainda não chegou na nuvem.
+  const [waiting, setWaiting] = useState([]);
+  const pending = waiting.length;
+  const soon = useRef(null);
   const openedAt = useRef(Date.now());
 
   const go = useCallback((next) => {
@@ -142,13 +193,23 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     }
   }, [store]);
 
+  const refreshSoon = useCallback(() => {
+    clearTimeout(soon.current);
+    soon.current = setTimeout(refresh, REFRESH_SOON_MS);
+  }, [refresh]);
+
   const [queue] = useState(() =>
     createTakeQueue({
       storage: window.localStorage,
       key: `estoque.cabinet.${shopId}`,
       send: (op) => (op.op === 'undo' ? store.cabinetUndo(op.id) : store[SEND[op.op]](op)),
       isPermanent: (e) => e.code === 'P0001',
-      onChange: setPending,
+      onChange: setWaiting,
+      // Já desconta na cópia daqui, para o número não voltar atrás enquanto a nuvem não responde.
+      onSent: (op) => {
+        setProducts((now) => now && withPending(now, [op]));
+        refreshSoon();
+      },
     }),
   );
 
@@ -159,16 +220,12 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
   useEffect(() => keepAwake(), []);
 
   useEffect(() => {
-    setPending(queue.size());
+    setWaiting(queue.list());
     // Abre na hora com a última cópia; a nuvem atualiza por cima quando responder.
     store.loadCached().then((data) => data && setProducts((now) => now ?? data.products));
     refresh();
     queue.flush();
-    let soon = null;
-    const unsubscribe = store.subscribe(() => {
-      clearTimeout(soon);
-      soon = setTimeout(refresh, 800);
-    });
+    const unsubscribe = store.subscribe(refreshSoon);
     const onOnline = () => {
       queue.flush();
       refresh();
@@ -177,13 +234,13 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     const retry = setInterval(() => queue.size() > 0 && queue.flush(), RETRY_MS);
     const reload = setInterval(refresh, REFRESH_MS);
     return () => {
-      clearTimeout(soon);
+      clearTimeout(soon.current);
       clearInterval(retry);
       clearInterval(reload);
       unsubscribe();
       window.removeEventListener('online', onOnline);
     };
-  }, [queue, refresh, store]);
+  }, [queue, refresh, refreshSoon, store]);
 
   // Botão "voltar" do Android: volta para o começo em vez de fechar o app.
   useEffect(() => {
@@ -209,7 +266,11 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     return () => clearTimeout(timer);
   }, [screen, goHome, queue]);
 
-  const tiles = useMemo(() => homeTiles(products ?? []), [products]);
+  const stocked = useMemo(() => withPending(products ?? [], waiting), [products, waiting]);
+  const tiles = useMemo(() => homeTiles(stocked), [stocked]);
+  // Na tela inicial as tintas têm a lista delas; o botão "Tintas" só serve na devolução.
+  const supplies = useMemo(() => tiles.filter((t) => !t.paints), [tiles]);
+  const paints = useMemo(() => paintRows(stocked), [stocked]);
 
   // back: está devolvendo, não pegando.
   function choose(product, back) {
@@ -218,14 +279,14 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
       speak(`${spoken(title)}. Quanto sobrou?`);
       return go({ name: 'level', product, title, back });
     }
-    speak(`${spoken(title)}. Quantos?`);
+    speak(`${spoken(title)}. ${isPaint(product) ? 'Quantas latas' : 'Quantos'}?`);
     go({ name: 'qty', product, title, back });
   }
 
   function startReturn() {
     goFullscreen();
     speak('O que você devolveu?');
-    const list = recentTiles(products ?? [], recent.productIds());
+    const list = recentTiles(stocked, recent.productIds());
     go(list.length > 0 ? { name: 'recent', tiles: list, back: true } : { name: 'all', back: true });
   }
 
@@ -241,10 +302,11 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     go({ name: 'grit', tile, back });
   }
 
-  // amount: como mostrar a quantidade quando não é um número inteiro ("Metade", "Lata aberta").
-  function finish(qty, amount = String(qty)) {
+  // label: como mostrar a quantidade quando não é um número inteiro ("Metade", "Lata aberta").
+  function finish(qty, label) {
     const id = crypto.randomUUID();
     const { product, title, back } = screen;
+    const amount = label ?? (isPaint(product) ? cans(qty) : null);
     const item = { id, productId: product.id, qty, date: today(), at: new Date().toISOString() };
     let used = null;
     if (back) {
@@ -254,13 +316,14 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
       queue.take(item);
       recent.add({ id, productId: product.id });
     }
-    const what = amount === String(qty) ? `${qty} ${title}` : `${amount} · ${title}`;
+    const what = amount ? `${amount} · ${title}` : `${qty} ${title}`;
     speak(`${back ? 'Pronto! Devolveu' : 'Pronto!'} ${spoken(what).replace(' · ', ', ')}.`);
-    go({ name: 'done', id, what, back, used, photo: product.photo, swatch: swatchOf(product) });
+    const restore = { productId: product.id, change: back ? -qty : qty };
+    go({ name: 'done', id, what, back, used, restore, photo: product.photo, swatch: swatchOf(product) });
   }
 
   function undo() {
-    queue.undo(screen.id);
+    queue.undo(screen.id, screen.restore);
     if (screen.used) recent.add(screen.used);
     else recent.remove(screen.id);
     speak('Tudo bem. Não contei.');
@@ -410,10 +473,11 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     const opened = screen.back ? 0 : openedPart(screen.product);
     const few = opened ? FEW.slice(0, -1) : FEW;
     const many = opened ? [FEW.at(-1), ...MANY.slice(0, -1)] : MANY;
+    const paint = isPaint(screen.product);
     return (
       <div className={cab}>
         <header className="cab-head">
-          <h1>{screen.back ? 'Quantos você devolveu?' : 'Quantos você pegou?'}</h1>
+          <h1>{`${paint ? 'Quantas latas' : 'Quantos'} você ${screen.back ? 'devolveu' : 'pegou'}?`}</h1>
         </header>
         <div className="cab-split">
           <div className="cab-chosen">
@@ -435,7 +499,12 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
             )}
           </div>
         </div>
-        <BigButton className="cab-back" onPress={goHome}>← Voltar</BigButton>
+        <div className="cab-foot">
+          <BigButton className="cab-back" onPress={goHome}>← Voltar</BigButton>
+          {paint && !screen.back && (
+            <BigButton className="cab-back cab-give" onPress={() => choose(screen.product, true)}>↩ Devolver</BigButton>
+          )}
+        </div>
       </div>
     );
   }
@@ -449,7 +518,12 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
       </header>
       {products === null && <p className="cab-empty">{problem || 'Abrindo...'}</p>}
       {products !== null && tiles.length === 0 && <p className="cab-empty">Nenhum produto cadastrado ainda.</p>}
-      <TileGrid key="home" tiles={tiles} onOpen={openTile} />
+      <div className="cab-home">
+        <div className={paints.length > 0 ? 'cab-supplies tight' : 'cab-supplies'}>
+          <TileGrid key="home" tiles={supplies} onOpen={openTile} />
+        </div>
+        {paints.length > 0 && <PaintList rows={paints} onOpen={openTile} />}
+      </div>
       {pending > 0 && <p className="cab-pending">Sem internet · {pending} para enviar</p>}
     </div>
   );

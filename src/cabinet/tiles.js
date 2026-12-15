@@ -1,3 +1,4 @@
+import { roundQty } from '../utils/numbers.js';
 import { gritLabel, groupSandpapers, parseSandpaper } from '../utils/sandpaper.js';
 
 const TYPE_TITLE = { roto: 'Lixa roto', seco: 'Lixa a seco', agua: 'Lixa d’água' };
@@ -45,6 +46,22 @@ function paintTiles(products) {
       swatch: product.photo ? null : paintColor(product.color) ?? paintColor(product.name),
       product,
     }));
+}
+
+export const cans = (n) => (n === 1 ? '1 lata' : `${n} latas`);
+
+// Lista de tintas da tela inicial: as que têm lata primeiro, com quantas há. As que acabaram vão para o
+// fim, mas continuam ali: é por elas que a pessoa devolve a sobra da última lata.
+export function paintRows(products) {
+  const rows = paintTiles(products).map((tile) => {
+    const qty = roundQty(tile.product.currentQty);
+    const whole = Math.floor(qty);
+    const open = qty > whole;
+    const gone = !(qty > 0);
+    const stock = gone ? 'Acabou' : whole === 0 ? 'Lata aberta' : cans(whole);
+    return { ...tile, gone, stock, opened: whole > 0 && open ? '+ 1 aberta' : '' };
+  });
+  return [...rows.filter((r) => !r.gone), ...rows.filter((r) => r.gone)];
 }
 
 // Botões da tela inicial do armário: um por tipo de lixa (com a foto de qualquer lixa desse tipo)

@@ -77,6 +77,121 @@
   align-content: start;
 }
 
+/* Tela inicial: materiais e, do lado (ou embaixo, com o tablet em pé), a lista de tintas. */
+.cab-home {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+}
+
+.cab-supplies,
+.cab-paints {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cab-supplies {
+  flex: 1;
+}
+
+.cab-supplies.tight .cab-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 44vw), 1fr));
+  grid-auto-rows: minmax(116px, 1fr);
+  gap: 10px;
+}
+
+.cab-paints {
+  flex: 0 0 clamp(330px, 34vw, 460px);
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 20px;
+  background: #dbe3ec;
+}
+
+.cab-paints h2 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.cab-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 10px;
+  touch-action: pan-y;
+}
+
+.cab .cab-row {
+  min-height: 88px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  border: 3px solid #cbd5e1;
+  border-radius: 16px;
+  background: #fff;
+  color: #0f172a;
+  text-align: left;
+  touch-action: pan-y;
+}
+
+.cab-row img,
+.cab-row .cab-letter {
+  flex: 0 0 68px;
+  box-sizing: border-box;
+  width: 68px;
+  height: 68px;
+  border-radius: 12px;
+  object-fit: cover;
+  font-size: 36px;
+}
+
+.cab-row-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+
+.cab-row-stock {
+  flex: 0 0 auto;
+  max-width: 84px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: right;
+  color: #166534;
+}
+
+.cab-row small {
+  display: block;
+  margin-top: 3px;
+  font-size: 17px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.cab .cab-row.gone {
+  background: #eef2f6;
+  border-style: dashed;
+}
+
+.cab-row.gone .cab-row-name,
+.cab-row.gone .cab-row-stock {
+  color: #64748b;
+}
+
 .cab .cab-tile {
   display: flex;
   flex-direction: column;
@@ -161,14 +276,47 @@ span.cab-photo {
   font-size: 26px;
 }
 
-.cab .cab-more {
+/* Com a lista de tintas do lado, os botões são mais estreitos: os nomes encolhem só o preciso. */
+.tight .cab-name {
+  padding: 6px 3px;
+}
+
+.tight .no-photo .cab-name {
+  font-size: 29px;
+}
+
+.tight .no-photo .cab-name.medium {
+  font-size: 23px;
+}
+
+.tight .no-photo .cab-name.long {
+  font-size: 24px;
+}
+
+.tight .cab-name.wide,
+.tight .no-photo .cab-name.wide {
+  font-size: 19px;
+}
+
+.cab-more-box {
   flex: 0 0 64px;
+  display: flex;
+}
+
+.cab .cab-more {
+  flex: 1;
   border: none;
   border-radius: 16px;
   background: #1d4ed8;
   color: #fff;
   font-size: 26px;
   font-weight: 700;
+}
+
+.cab .cab-more.top {
+  background: #fff;
+  border: 3px solid #1d4ed8;
+  color: #1d4ed8;
 }
 
 .cab-pending {
@@ -382,6 +530,13 @@ span.cab-photo {
   flex: 1;
 }
 
+.cab .cab-foot .cab-give {
+  font-size: 28px;
+  border-color: #15803d;
+  background: #dcfce7;
+  color: #166534;
+}
+
 .cab-levels {
   grid-template-columns: repeat(2, 1fr);
 }
@@ -413,8 +568,61 @@ span.cab-photo {
   width: 100%;
 }
 
+@media (orientation: landscape) and (max-width: 1100px) {
+  .cab-row img,
+  .cab-row .cab-letter {
+    flex-basis: 54px;
+    width: 54px;
+    height: 54px;
+  }
+
+  .cab .cab-row {
+    gap: 10px;
+    padding-right: 8px;
+  }
+
+  .cab-row-name {
+    font-size: 21px;
+  }
+
+  .cab-row-stock {
+    max-width: 70px;
+    font-size: 19px;
+  }
+}
+
 @media (orientation: portrait) {
-  .cab-split {
+  .cab-split,
+  .cab-home {
     flex-direction: column;
+  }
+
+  .cab-paints {
+    flex: 0 1 auto;
+    max-height: 42%;
+  }
+
+  .cab-rows {
+    flex: 0 1 auto;
+  }
+}
+
+/* Num celular: letras menores, para o cadeado não sair da tela e a lista de tintas mostrar mais. */
+@media (orientation: portrait) and (max-width: 500px) {
+  .cab-head h1 {
+    font-size: 24px;
+  }
+
+  .cab .cab-head .cab-give {
+    padding: 0 14px;
+    font-size: 18px;
+  }
+
+  .cab-paints {
+    max-height: 48%;
+  }
+
+  .cab-row-name {
+    font-size: 19px;
   }
 }
