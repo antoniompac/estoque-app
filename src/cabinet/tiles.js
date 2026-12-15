@@ -2,6 +2,51 @@ import { gritLabel, groupSandpapers, parseSandpaper } from '../utils/sandpaper.j
 
 const TYPE_TITLE = { roto: 'Lixa roto', seco: 'Lixa a seco', agua: 'Lixa d’água' };
 
+// Cor de verdade para o botão da tinta sem foto. A ordem importa: "cinza grafite" é grafite, "azul marinho" é marinho.
+const PAINT_COLORS = [
+  ['grafite', '#3f4650'],
+  ['chumbo', '#4b5563'],
+  ['marinho', '#172554'],
+  ['vinho', '#6b1023'],
+  ['bordo', '#6b1023'],
+  ['dourad', '#c9a227'],
+  ['champagne', '#e4d3b0'],
+  ['champanhe', '#e4d3b0'],
+  ['bege', '#d9c3a0'],
+  ['prata', '#c3c8ce'],
+  ['cinza', '#808791'],
+  ['branc', '#ffffff'],
+  ['pret', '#111111'],
+  ['vermelh', '#c81e1e'],
+  ['laranja', '#ea6a0c'],
+  ['amarel', '#f5c400'],
+  ['verde', '#1f7a3a'],
+  ['azul', '#1d4fb8'],
+  ['rox', '#6b2fa0'],
+  ['rosa', '#ec6fa5'],
+  ['marrom', '#6b4226'],
+];
+
+export function paintColor(text) {
+  const t = String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return PAINT_COLORS.find(([word]) => t.includes(word))?.[1] ?? null;
+}
+
+// Na mesma ordem da lista de tintas do app: por cor e depois por nome.
+function paintTiles(products) {
+  return products
+    .filter((p) => p.kind === 'tinta')
+    .sort((a, b) => (a.color ?? '').localeCompare(b.color ?? '', 'pt-BR') || a.name.localeCompare(b.name, 'pt-BR') || a.id - b.id)
+    .map((product) => ({
+      key: `tinta-${product.id}`,
+      title: product.name,
+      detail: [product.color, product.code].filter(Boolean).join(' · '),
+      photo: product.photo,
+      swatch: product.photo ? null : paintColor(product.color) ?? paintColor(product.name),
+      product,
+    }));
+}
+
 // Botões da tela inicial do armário: um por tipo de lixa (com a foto de qualquer lixa desse tipo)
 // e um por insumo, sempre na mesma ordem, para a pessoa decorar o lugar de cada um.
 export function homeTiles(products) {
@@ -29,11 +74,17 @@ export function homeTiles(products) {
       photo: product.photo,
       product,
     }));
-  return [...lixas, ...items];
+  const paints = paintTiles(products);
+  const tintas = paints.length > 0 ? [{ key: 'tintas', title: 'Tintas', rainbow: true, paints }] : [];
+  return [...lixas, ...tintas, ...items];
 }
 
 // Como mostrar e falar o produto: "Lixa d’água 1200" em vez de "Lixa de agua 1200".
 export function productTitle(product) {
+  if (product.kind === 'tinta') {
+    const repeats = product.name.toLowerCase().includes((product.color ?? '').toLowerCase());
+    return repeats ? product.name : `${product.name} ${product.color}`;
+  }
   const parsed = parseSandpaper(product.name);
   return parsed && /^\s*lixa/i.test(product.name) ? `${TYPE_TITLE[parsed.type]} ${gritLabel(parsed.grit)}` : product.name;
 }

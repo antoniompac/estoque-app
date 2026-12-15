@@ -5,7 +5,7 @@ import Login from '../components/Login.jsx';
 import { today } from '../utils/stock.js';
 import { goFullscreen, keepAwake, leaveFullscreen, speak } from './device.js';
 import { createTakeQueue } from './queue.js';
-import { homeTiles, productTitle, spoken } from './tiles.js';
+import { homeTiles, paintColor, productTitle, spoken } from './tiles.js';
 
 const DONE_MS = 8000;
 const UNDONE_MS = 3500;
@@ -19,11 +19,56 @@ const MANY = Array.from({ length: 15 }, (_, i) => i + 6);
 
 const sizeOf = (text) => (text.length > 16 ? 'long' : text.length > 10 ? 'medium' : '');
 
-function Picture({ photo, title }) {
-  return photo ? (
-    <img src={photo} alt="" draggable={false} />
-  ) : (
-    <span className="cab-letter" aria-hidden="true">{title.slice(0, 1)}</span>
+function Picture({ photo, title, swatch }) {
+  if (photo) return <img src={photo} alt="" draggable={false} />;
+  if (swatch) return <span className="cab-letter cab-swatch" style={{ background: swatch }} aria-hidden="true" />;
+  return <span className="cab-letter" aria-hidden="true">{title.slice(0, 1)}</span>;
+}
+
+const swatchOf = (p) => (p.kind === 'tinta' && !p.photo ? paintColor(p.color) ?? paintColor(p.name) : null);
+
+// Grade de botões grandes. Se não couber tudo, um botão "Ver mais" rola a lista.
+function TileGrid({ tiles, onOpen }) {
+  const scroller = useRef(null);
+  const [hasMore, setHasMore] = useState(false);
+  const check = useCallback(() => {
+    const el = scroller.current;
+    setHasMore(Boolean(el) && el.scrollHeight - el.scrollTop - el.clientHeight > 24);
+  }, []);
+  useEffect(() => {
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [check, tiles]);
+
+  return (
+    <>
+      <div className="cab-grid" ref={scroller} onScroll={check}>
+        {tiles.map((tile) => (
+          <BigButton
+            key={tile.key}
+            className={tile.photo || tile.swatch || tile.rainbow ? 'cab-tile' : 'cab-tile no-photo'}
+            onPress={() => onOpen(tile)}
+          >
+            {tile.photo && <img src={tile.photo} alt="" draggable={false} />}
+            {tile.swatch && <span className="cab-paint" style={{ background: tile.swatch }} />}
+            {tile.rainbow && <span className="cab-paint cab-rainbow" />}
+            <span className={`cab-name ${sizeOf(tile.title)}`}>
+              {tile.title}
+              {tile.detail && <small>{tile.detail}</small>}
+            </span>
+          </BigButton>
+        ))}
+      </div>
+      {hasMore && (
+        <BigButton
+          className="cab-more"
+          onPress={() => scroller.current.scrollBy({ top: scroller.current.clientHeight * 0.8, behavior: 'smooth' })}
+        >
+          ↓ Ver mais
+        </BigButton>
+      )}
+    </>
   );
 }
 
@@ -65,8 +110,6 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
   const [problem, setProblem] = useState('');
   const [screen, setScreen] = useState({ name: 'home' });
   const [pending, setPending] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const scroller = useRef(null);
   const openedAt = useRef(Date.now());
 
   const go = useCallback((next) => {
@@ -150,16 +193,6 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
 
   const tiles = useMemo(() => homeTiles(products ?? []), [products]);
 
-  const checkMore = useCallback(() => {
-    const el = scroller.current;
-    setHasMore(Boolean(el) && el.scrollHeight - el.scrollTop - el.clientHeight > 24);
-  }, []);
-  useEffect(() => {
-    checkMore();
-    window.addEventListener('resize', checkMore);
-    return () => window.removeEventListener('resize', checkMore);
-  }, [checkMore, tiles, screen]);
-
   function choose(product) {
     const title = productTitle(product);
     speak(`${spoken(title)}. Quantos?`);
@@ -169,6 +202,10 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
   function openTile(tile) {
     goFullscreen();
     if (tile.product) return choose(tile.product);
+    if (tile.paints) {
+      speak('Qual tinta?');
+      return go({ name: 'paints' });
+    }
     speak(`${tile.title}. Qual número?`);
     go({ name: 'grit', tile });
   }
@@ -178,7 +215,7 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     const { product, title } = screen;
     queue.take({ id, productId: product.id, qty, date: today(), at: new Date().toISOString() });
     speak(`Pronto! ${qty} ${spoken(title)}.`);
-    go({ name: 'done', id, qty, title, photo: product.photo });
+    go({ name: 'done', id, qty, title, photo: product.photo, swatch: swatchOf(product) });
   }
 
   function undo() {
@@ -221,6 +258,7 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
       <div className="cab cab-done" role="status">
         <p className="cab-ok">✓ Pronto!</p>
         {screen.photo && <img src={screen.photo} alt="" className="cab-photo" draggable={false} />}
+        {screen.swatch && <span className="cab-photo cab-swatch" style={{ background: screen.swatch }} />}
         <p className="cab-what">
           {screen.qty} {screen.title}
         </p>
@@ -237,6 +275,18 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
       <div className="cab cab-undone" role="status">
         <p className="cab-ok">Tudo bem!</p>
         <p className="cab-what">Não contei nada.</p>
+      </div>
+    );
+  }
+
+  if (screen.name === 'paints') {
+    return (
+      <div className="cab">
+        <header className="cab-head">
+          <h1>Qual tinta?</h1>
+        </header>
+        <TileGrid key="paints" tiles={tiles.find((t) => t.paints)?.paints ?? []} onOpen={openTile} />
+        <BigButton className="cab-back" onPress={goHome}>← Voltar</BigButton>
       </div>
     );
   }
@@ -275,7 +325,7 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
         </header>
         <div className="cab-split">
           <div className="cab-chosen">
-            <Picture photo={screen.product.photo} title={screen.title} />
+            <Picture photo={screen.product.photo} title={screen.title} swatch={swatchOf(screen.product)} />
             <strong>{screen.title}</strong>
           </div>
           <div className={screen.more ? 'cab-numbers many' : 'cab-numbers'}>
@@ -300,25 +350,7 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
       </header>
       {products === null && <p className="cab-empty">{problem || 'Abrindo...'}</p>}
       {products !== null && tiles.length === 0 && <p className="cab-empty">Nenhum produto cadastrado ainda.</p>}
-      <div className="cab-grid" ref={scroller} onScroll={checkMore}>
-        {tiles.map((tile) => (
-          <BigButton key={tile.key} className={tile.photo ? 'cab-tile' : 'cab-tile no-photo'} onPress={() => openTile(tile)}>
-            {tile.photo && <img src={tile.photo} alt="" draggable={false} />}
-            <span className={`cab-name ${sizeOf(tile.title)}`}>
-              {tile.title}
-              {tile.detail && <small>{tile.detail}</small>}
-            </span>
-          </BigButton>
-        ))}
-      </div>
-      {hasMore && (
-        <BigButton
-          className="cab-more"
-          onPress={() => scroller.current.scrollBy({ top: scroller.current.clientHeight * 0.8, behavior: 'smooth' })}
-        >
-          ↓ Ver mais
-        </BigButton>
-      )}
+      <TileGrid key="home" tiles={tiles} onOpen={openTile} />
       {pending > 0 && <p className="cab-pending">Sem internet · {pending} para enviar</p>}
     </div>
   );

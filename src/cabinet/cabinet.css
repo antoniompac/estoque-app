@@ -92,6 +92,24 @@
   object-fit: cover;
 }
 
+.cab-paint {
+  flex: 1;
+  min-height: 0;
+  border-bottom: 2px solid #cbd5e1;
+}
+
+.cab-rainbow {
+  background: linear-gradient(90deg, #111 0 14%, #fff 14% 28%, #c3c8ce 28% 43%, #c81e1e 43% 57%, #f5c400 57% 71%, #1f7a3a 71% 86%, #1d4fb8 86%);
+}
+
+.cab-swatch {
+  border: 3px solid #cbd5e1;
+}
+
+span.cab-photo {
+  width: 280px;
+}
+
 .cab-name {
   padding: 8px 6px;
   font-size: 26px;
