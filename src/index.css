@@ -691,3 +691,46 @@ button:disabled {
   flex: 1;
   min-width: 0;
 }
+
+.segmented button {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.takes li button,
+.activity li button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+.takes li {
+  align-items: center;
+}
+
+.activity-help {
+  margin: 0 0 12px;
+}
+
+.activity ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.activity li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+.activity li > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}

@@ -66,6 +66,7 @@ export const usageFromRow = (r) => ({
   date: r.date,
   createdAt: Date.parse(r.created_at),
   createdBy: r.created_by ?? null,
+  stockDrop: r.stock_drop === null || r.stock_drop === undefined ? null : Number(r.stock_drop),
 });
 
 // Só os campos que a função de editar compra entende.
@@ -246,6 +247,8 @@ export function createRemoteStore(sb, shopId, cacheName = 'shop') {
 
     setStock: (id, value, date) => rpc('change_stock', { p_product: id, p_value: value, p_is_delta: false, p_date: date }),
     adjustStock: (id, delta, date) => rpc('change_stock', { p_product: id, p_value: delta, p_is_delta: true, p_date: date }),
+
+    deleteUsage: (id) => rpc('delete_usage', { p_id: id }),
 
     cabinetTake: ({ id, productId, qty, at, date }) =>
       cabinetRpc('cabinet_take', { p_id: id, p_product: productId, p_qty: qty, p_at: at, p_date: date }),

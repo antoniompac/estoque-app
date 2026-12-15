@@ -13,11 +13,14 @@ import Suppliers from './components/Suppliers.jsx';
 import Report from './components/Report.jsx';
 import Backup from './components/Backup.jsx';
 import CloudSetup from './components/CloudSetup.jsx';
+import Activity from './components/Activity.jsx';
 import Team from './components/Team.jsx';
 import TodayTakes from './components/TodayTakes.jsx';
 import { itemsToBuy, today } from './utils/stock.js';
 import { consumptionRates } from './utils/analysis.js';
 import { isSandpaper } from './utils/sandpaper.js';
+import { returnedQty, undoEffect } from './utils/activity.js';
+import { formatQty } from './utils/numbers.js';
 import { daysSinceBackup, exportBackup, protectStorage } from './utils/files.js';
 
 const BACKUP_REMINDER_DAYS = 14;
@@ -224,6 +227,20 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
     run(() => store.deletePurchase(purchase.id), 'Compra apagada.');
   }
 
+  // Só o dono desfaz pelo histórico (na nuvem, o servidor também confere).
+  function confirmUndo(what, item, delta) {
+    const product = products.find((p) => p.id === item.productId);
+    return window.confirm(`Desfazer ${what} de ${formatQty(item.qty)} ${item.productName}?\n\n${undoEffect(product, delta)}`);
+  }
+
+  function undoUsage(item) {
+    if (confirmUndo('a retirada', item, returnedQty(item))) run(() => store.deleteUsage(item.id), 'Retirada desfeita!');
+  }
+
+  function undoPurchase(item) {
+    if (confirmUndo('a compra', item, -item.qty)) run(() => store.deletePurchase(item.id), 'Compra desfeita!');
+  }
+
   function saveSupplier(id, data) {
     run(
       () => (id ? store.updateSupplier(id, data) : store.addSupplier(data)),
@@ -252,6 +269,7 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
   const backupLate =
     !cloud && products.length > 0 && (backupDays === null || backupDays >= BACKUP_REMINDER_DAYS);
   const hasData = products.length > 0 || purchases.length > 0;
+  const isOwner = !cloud || cloud.role === 'owner';
   const shown = products.filter((p) => viewOf(p) === stockView);
   const viewText = VIEW_TEXT[stockView];
 
@@ -289,7 +307,7 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
               </div>
             )}
 
-            <TodayTakes usage={usage} members={members} date={today()} />
+            <TodayTakes usage={usage} members={members} date={today()} onUndo={isOwner ? undoUsage : null} />
 
             <Segmented
               options={[
@@ -372,6 +390,7 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
             <Segmented
               options={[
                 ['fornecedores', 'Fornecedores'],
+                ...(isOwner ? [['historico', 'Histórico']] : []),
                 ['equipe', 'Equipe'],
                 ['backup', 'Backup'],
               ]}
@@ -387,6 +406,16 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
                 purchases={purchases}
                 onSave={saveSupplier}
                 onDelete={deleteSupplier}
+              />
+            )}
+            {moreView === 'historico' && isOwner && (
+              <Activity
+                usage={usage}
+                purchases={purchases}
+                members={members}
+                today={today()}
+                onUndoUsage={undoUsage}
+                onUndoPurchase={undoPurchase}
               />
             )}
             {moreView === 'equipe' &&

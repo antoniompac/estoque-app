@@ -308,6 +308,29 @@ describe('database - baixas', () => {
     expect((await store.listUsage()).map((u) => u.qty)).toEqual([1, 1]);
   });
 
+  it('desfazer uma retirada devolve ao estoque uma vez só', async () => {
+    const store = await freshStore();
+    const id = await store.addProduct({ name: 'Thinner', minQty: 2, currentQty: 5 });
+    await store.adjustStock(id, -2, '2026-12-14');
+    await store.adjustStock(id, -1, '2026-12-15');
+    const [first] = await store.listUsage();
+    await store.deleteUsage(first.id);
+    expect((await store.listProducts())[0].currentQty).toBe(4);
+    expect((await store.listUsage()).map((u) => u.qty)).toEqual([1]);
+    await expect(store.deleteUsage(first.id)).rejects.toThrow('já foi excluído');
+    expect((await store.listProducts())[0].currentQty).toBe(4);
+  });
+
+  it('desfazer a retirada de um produto já apagado só tira o registro', async () => {
+    const store = await freshStore();
+    const id = await store.addProduct({ name: 'Thinner', minQty: 2, currentQty: 5 });
+    await store.adjustStock(id, -2, '2026-12-14');
+    await store.deleteProduct(id);
+    await store.deleteUsage((await store.listUsage())[0].id);
+    expect(await store.listUsage()).toEqual([]);
+    expect(await store.listProducts()).toEqual([]);
+  });
+
   it('não deixa o estoque ficar negativo', async () => {
     const store = await freshStore();
     const id = await store.addProduct({ name: 'Lixa', minQty: 2, currentQty: 0.5 });

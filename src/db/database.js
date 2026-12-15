@@ -1,3 +1,4 @@
+import { returnedQty } from '../utils/activity.js';
 import { splitNotePhotos } from '../utils/analysis.js';
 import { roundQty } from '../utils/numbers.js';
 
@@ -168,6 +169,16 @@ export function createStore(db) {
 
     listProducts: () =>
       run(['products'], 'readonly', (tx) => req(tx.objectStore('products').getAll())),
+
+    // Desfaz uma retirada: o registro sai do histórico e o estoque volta.
+    deleteUsage: (id) =>
+      run(['products', 'usage'], 'readwrite', async (tx) => {
+        const usage = tx.objectStore('usage');
+        const old = await req(usage.get(id));
+        if (!old) throw new Error('Esse registro já foi excluído.');
+        await req(usage.delete(id));
+        await addToStock(tx.objectStore('products'), old.productId, returnedQty(old));
+      }),
 
     listUsage: () => run(['usage'], 'readonly', (tx) => req(tx.objectStore('usage').getAll())),
 
