@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import App from './App.jsx';
+import Cabinet from './cabinet/Cabinet.jsx';
 import Login from './components/Login.jsx';
-import { cachedMembership, getMode, hasChosenMode, isNetworkError, loadMembership, setMode, supabase } from './cloud/client.js';
+import { cachedMembership, getMode, hasChosenMode, isNetworkError, loadMembership, setMode, storedUserId, supabase } from './cloud/client.js';
 import { createRemoteStore } from './db/remote.js';
 import { createStore, openDB } from './db/database.js';
 
@@ -18,6 +19,11 @@ export default function Root() {
     } else {
       setState({ phase: 'local', store });
     }
+  }, []);
+
+  const showCloud = useCallback((info, extra = {}) => {
+    const cacheName = info.role === 'cabinet' ? 'cabinet' : 'shop';
+    setState({ phase: 'cloud', store: createRemoteStore(supabase(), info.shopId, cacheName), cloud: info, ...extra });
   }, []);
 
   const enterCloud = useCallback(async (session, notice = '') => {
@@ -38,12 +44,18 @@ export default function Root() {
       return;
     }
     setMode('cloud');
-    setState({ phase: 'cloud', store: createRemoteStore(supabase(), info.shopId), cloud: info, notice });
-  }, []);
+    showCloud(info, { notice });
+  }, [showCloud]);
 
   const start = useCallback(async () => {
     try {
       if (getMode() === 'cloud') {
+        // Já entrou antes neste aparelho: abre na hora e confere a conta depois, com ou sem internet.
+        const known = cachedMembership(storedUserId());
+        if (known) {
+          showCloud(known, { unchecked: true });
+          return;
+        }
         const { data } = await supabase().auth.getSession();
         if (!data.session) {
           setState({ phase: 'login' });
@@ -56,7 +68,7 @@ export default function Root() {
     } catch (e) {
       setState({ phase: 'error', message: e.message });
     }
-  }, [enterCloud, openLocal]);
+  }, [enterCloud, openLocal, showCloud]);
 
   useEffect(() => {
     start();
@@ -72,6 +84,8 @@ export default function Root() {
 
   // Ao voltar para o app, confere se a pessoa ainda faz parte da oficina (o dono pode ter removido).
   const cloudUserId = state.phase === 'cloud' ? state.cloud.userId : null;
+  const unchecked = Boolean(state.unchecked);
+  const isCabinet = state.phase === 'cloud' && state.cloud.role === 'cabinet';
   useEffect(() => {
     if (!cloudUserId) return undefined;
     const recheck = async () => {
@@ -85,13 +99,17 @@ export default function Root() {
         // sem internet: confere da próxima vez
       }
     };
+    if (unchecked) recheck();
     document.addEventListener('visibilitychange', recheck);
     window.addEventListener('focus', recheck);
+    // O tablet do armário fica sempre aberto e nunca "volta" para o app: confere de tempos em tempos.
+    const timer = isCabinet ? setInterval(recheck, 10 * 60000) : null;
     return () => {
+      clearInterval(timer);
       document.removeEventListener('visibilitychange', recheck);
       window.removeEventListener('focus', recheck);
     };
-  }, [cloudUserId]);
+  }, [cloudUserId, isCabinet, unchecked]);
 
   async function signOut() {
     try {
@@ -144,6 +162,17 @@ export default function Root() {
     );
   }
 
+  if (isCabinet) {
+    return (
+      <Cabinet
+        key={state.cloud.userId}
+        store={state.store}
+        shopId={state.cloud.shopId}
+        onOwnerLogin={(session) => enterCloud(session)}
+      />
+    );
+  }
+
   return (
     <App
       key={phase === 'cloud' ? `cloud-${state.cloud.shopId}-${state.cloud.userId}` : 'local'}
@@ -151,6 +180,7 @@ export default function Root() {
       cloud={phase === 'cloud' ? state.cloud : null}
       notice={state.notice}
       onCloudReady={(session) => enterCloud(session, 'Pronto! Agora a oficina está na nuvem.')}
+      onSwitchAccount={(session) => enterCloud(session)}
       onSignOut={signOut}
     />
   );

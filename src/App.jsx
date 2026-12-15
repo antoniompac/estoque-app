@@ -14,12 +14,14 @@ import Report from './components/Report.jsx';
 import Backup from './components/Backup.jsx';
 import CloudSetup from './components/CloudSetup.jsx';
 import Team from './components/Team.jsx';
+import TodayTakes from './components/TodayTakes.jsx';
 import { itemsToBuy, today } from './utils/stock.js';
 import { consumptionRates } from './utils/analysis.js';
 import { isSandpaper } from './utils/sandpaper.js';
 import { daysSinceBackup, exportBackup, protectStorage } from './utils/files.js';
 
 const BACKUP_REMINDER_DAYS = 14;
+const SLOW_MS = 2000;
 
 // Em qual lista do Estoque cada produto aparece, e os textos de cada lista.
 const viewOf = (product) => (product.kind === 'tinta' ? 'tinta' : isSandpaper(product) ? 'lixa' : 'insumo');
@@ -38,7 +40,7 @@ function savedAtText(savedAt) {
 }
 
 // store: banco deste celular ou da nuvem (escolhido no Root). cloud: dados da conta quando está na nuvem.
-export default function App({ store, cloud = null, notice = '', onCloudReady, onSignOut }) {
+export default function App({ store, cloud = null, notice = '', onCloudReady, onSwitchAccount, onSignOut }) {
   const [loaded, setLoaded] = useState(false);
   const [offline, setOffline] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
@@ -46,6 +48,7 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
   const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [usage, setUsage] = useState([]);
+  const [members, setMembers] = useState([]);
   const [photos, setPhotos] = useState(new Map());
   const [tab, setTab] = useState('estoque');
   const [stockView, setStockView] = useState('insumo');
@@ -62,20 +65,36 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
   const requested = useRef(0);
   const applied = useRef(0);
 
+  const show = useCallback((data) => {
+    setProducts(data.products);
+    setPurchases(data.purchases);
+    setSuppliers(data.suppliers);
+    setUsage(data.usage);
+    setMembers(data.members ?? []);
+    setPhotos(new Map(data.notePhotos.map((x) => [x.receiptId, x.photo])));
+    setOffline(Boolean(data.offline));
+    setSavedAt(data.savedAt ?? null);
+    setLoaded(true);
+  }, []);
+
   const refresh = useCallback(async () => {
     const ticket = ++requested.current;
     const data = await store.loadAll();
     if (ticket < applied.current) return;
     applied.current = ticket;
-    setProducts(data.products);
-    setPurchases(data.purchases);
-    setSuppliers(data.suppliers);
-    setUsage(data.usage);
-    setPhotos(new Map(data.notePhotos.map((x) => [x.receiptId, x.photo])));
-    setOffline(Boolean(data.offline));
-    setSavedAt(data.savedAt ?? null);
-    setLoaded(true);
-  }, [store]);
+    show(data);
+  }, [store, show]);
+
+  // Internet ruim: se a nuvem demora, abre com a última cópia e troca quando a resposta chegar.
+  useEffect(() => {
+    if (!store.cloud) return undefined;
+    const timer = setTimeout(async () => {
+      if (applied.current > 0) return;
+      const data = await store.loadCached();
+      if (data && applied.current === 0) show(data);
+    }, SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [store, show]);
 
   const refreshQuietly = useCallback(() => {
     refresh().catch((e) => {
@@ -270,6 +289,8 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
               </div>
             )}
 
+            <TodayTakes usage={usage} members={members} date={today()} />
+
             <Segmented
               options={[
                 ['insumo', 'Insumos'],
@@ -370,7 +391,7 @@ export default function App({ store, cloud = null, notice = '', onCloudReady, on
             )}
             {moreView === 'equipe' &&
               (cloud ? (
-                <Team cloud={cloud} onSignOut={onSignOut} notify={notify} />
+                <Team cloud={cloud} onSwitchAccount={onSwitchAccount} onSignOut={onSignOut} notify={notify} />
               ) : (
                 <CloudSetup localStore={store} hasLocalData={hasData} onReady={onCloudReady} />
               ))}

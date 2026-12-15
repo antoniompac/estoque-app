@@ -655,3 +655,39 @@ button:disabled {
   flex: 1 0 100%;
   margin: 0;
 }
+
+.takes {
+  background: #fff;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.takes-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: none;
+  background: none;
+  font-weight: 600;
+}
+
+.takes ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 8px;
+}
+
+.takes li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+.takes li strong {
+  flex: 1;
+  min-width: 0;
+}

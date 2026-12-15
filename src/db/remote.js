@@ -1,6 +1,6 @@
 // Mesmos comandos do banco do celular (database.js), mas guardando na nuvem (Supabase).
 import { splitNotePhotos } from '../utils/analysis.js';
-import { friendlyError, isNetworkError } from '../cloud/client.js';
+import { ensureSession, friendlyError, isNetworkError } from '../cloud/client.js';
 import { loadSnapshot, saveSnapshot } from './snapshot.js';
 
 const num = (v) => (v === null || v === undefined ? 0 : Number(v));
@@ -65,6 +65,7 @@ export const usageFromRow = (r) => ({
   qty: num(r.qty),
   date: r.date,
   createdAt: Date.parse(r.created_at),
+  createdBy: r.created_by ?? null,
 });
 
 // Só os campos que a função de editar compra entende.
@@ -81,12 +82,15 @@ const chunks = (list, size) => {
   return out;
 };
 
-export function createRemoteStore(sb, shopId) {
+const CABINET_TIMEOUT_MS = 15000;
+
+export function createRemoteStore(sb, shopId, cacheName = 'shop') {
   const productPhotos = new Map(); // id -> { updatedAt, photo }
   const notePhotos = new Map(); // receiptId -> photo
-  const snapshotKey = `shop-${shopId}`;
+  const snapshotKey = `${cacheName}-${shopId}`;
 
   async function must(query) {
+    await ensureSession();
     const { data, error } = await query;
     if (error) throw new Error(friendlyError(error));
     return data;
@@ -137,11 +141,12 @@ export function createRemoteStore(sb, shopId) {
   let seeded = false;
 
   async function fetchAll() {
-    const [products, purchases, suppliers, usage] = await Promise.all([
+    const [products, purchases, suppliers, usage, members] = await Promise.all([
       selectAll('products', '*', 'id'),
       selectAll('purchases', '*', 'id'),
       selectAll('suppliers', '*', 'id'),
       selectAll('usage', '*', 'id'),
+      selectAll('shop_members', 'user_id, name', 'user_id'),
     ]);
     await Promise.all([syncProductPhotos(), syncNotePhotos()]);
     return {
@@ -149,12 +154,23 @@ export function createRemoteStore(sb, shopId) {
       purchases: purchases.map(purchaseFromRow),
       suppliers: suppliers.map(supplierFromRow),
       usage: usage.map(usageFromRow),
+      members: members.map((m) => ({ userId: m.user_id, name: m.name })),
       notePhotos: [...notePhotos].map(([receiptId, photo]) => ({ receiptId, photo })),
     };
   }
 
   async function rpc(name, args) {
     return must(sb.rpc(name, args));
+  }
+
+  // Retiradas do armário: guarda o código do erro para a fila saber se adianta tentar de novo.
+  async function cabinetRpc(name, args) {
+    await ensureSession();
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), CABINET_TIMEOUT_MS);
+    const { error } = await sb.rpc(name, args).abortSignal(stop.signal);
+    clearTimeout(timer);
+    if (error) throw Object.assign(new Error(friendlyError(error)), { code: error.code });
   }
 
   async function setProductPhoto(id, photo) {
@@ -187,6 +203,12 @@ export function createRemoteStore(sb, shopId) {
         if (!snap) throw error;
         return { ...snap.data, offline: true, savedAt: snap.savedAt };
       }
+    },
+
+    // Última cópia guardada no aparelho, sem esperar a internet. Null se nunca abriu com internet.
+    async loadCached() {
+      const snap = await loadSnapshot(snapshotKey);
+      return snap ? { ...snap.data, offline: true, savedAt: snap.savedAt } : null;
     },
 
     subscribe(onChange) {
@@ -224,6 +246,10 @@ export function createRemoteStore(sb, shopId) {
 
     setStock: (id, value, date) => rpc('change_stock', { p_product: id, p_value: value, p_is_delta: false, p_date: date }),
     adjustStock: (id, delta, date) => rpc('change_stock', { p_product: id, p_value: delta, p_is_delta: true, p_date: date }),
+
+    cabinetTake: ({ id, productId, qty, at, date }) =>
+      cabinetRpc('cabinet_take', { p_id: id, p_product: productId, p_qty: qty, p_at: at, p_date: date }),
+    cabinetUndo: (id) => cabinetRpc('cabinet_undo', { p_id: id }),
 
     addSupplier: async ({ name, excludedBrands = [] }) => {
       const row = await must(

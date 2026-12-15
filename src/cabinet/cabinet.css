@@ -1,0 +1,327 @@
+.cab {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));
+  background: #f1f5f9;
+  color: #0f172a;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cab button {
+  font-family: inherit;
+  min-height: 0;
+  transition: transform 0.08s;
+}
+
+.cab button:active {
+  transform: scale(0.96);
+}
+
+.cab img {
+  pointer-events: none;
+}
+
+.cab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cab-head h1 {
+  margin: 0;
+  font-size: clamp(28px, 4.4vmax, 46px);
+  line-height: 1.1;
+}
+
+.cab .cab-lock {
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #94a3b8;
+  touch-action: none;
+}
+
+.cab .cab-lock.holding {
+  background: #cbd5e1;
+  color: #334155;
+}
+
+.cab-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 44vw), 1fr));
+  grid-auto-rows: minmax(150px, 1fr);
+  gap: 12px;
+  touch-action: pan-y;
+}
+
+.cab .cab-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  border: 3px solid #cbd5e1;
+  border-radius: 18px;
+  background: #fff;
+  color: #0f172a;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.cab-tile img {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+  width: 100%;
+  object-fit: cover;
+}
+
+.cab-name {
+  padding: 8px 6px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.cab-name.medium {
+  font-size: 23px;
+}
+
+.cab-name.long {
+  font-size: 20px;
+}
+
+.cab-name small,
+.cab-number small {
+  display: block;
+  font-size: 16px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.cab .cab-tile.no-photo {
+  align-items: center;
+  justify-content: center;
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+.no-photo .cab-name {
+  font-size: 34px;
+}
+
+.no-photo .cab-name.medium {
+  font-size: 23px;
+}
+
+.no-photo .cab-name.long {
+  font-size: 26px;
+}
+
+.cab .cab-more {
+  flex: 0 0 64px;
+  border: none;
+  border-radius: 16px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.cab-pending {
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  color: #64748b;
+}
+
+.cab-empty {
+  margin: auto;
+  font-size: 26px;
+  text-align: center;
+}
+
+.cab-split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+}
+
+.cab-chosen {
+  flex: 2;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.cab-chosen img,
+.cab-letter {
+  flex: 1;
+  min-height: 0;
+  max-height: 420px;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 18px;
+}
+
+.cab-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: clamp(60px, 14vmin, 130px);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.cab-chosen strong {
+  font-size: clamp(26px, 3.6vmax, 40px);
+  line-height: 1.1;
+}
+
+.cab-chosen span:not(.cab-letter) {
+  font-size: 20px;
+  color: #475569;
+}
+
+.cab-numbers {
+  flex: 3;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 12px;
+}
+
+.cab-numbers.many {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.cab .cab-number {
+  padding: 0;
+  border: 3px solid #1d4ed8;
+  border-radius: 18px;
+  background: #fff;
+  color: #1d4ed8;
+  font-size: clamp(36px, 6vmax, 68px);
+  font-weight: 700;
+}
+
+.cab .cab-number:active {
+  background: #dbeafe;
+}
+
+.cab .many .cab-number {
+  font-size: clamp(26px, 4vmax, 48px);
+}
+
+.cab .cab-plus {
+  font-size: clamp(24px, 3.6vmax, 40px);
+  border-style: dashed;
+}
+
+.cab .cab-back {
+  flex: 0 0 76px;
+  border: 3px solid #94a3b8;
+  border-radius: 18px;
+  background: #fff;
+  color: #334155;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.cab-done,
+.cab-undone {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 18px;
+}
+
+.cab-done {
+  background: #15803d;
+  color: #fff;
+}
+
+.cab-undone {
+  background: #334155;
+  color: #fff;
+}
+
+.cab-ok {
+  margin: 0;
+  font-size: clamp(48px, 9vmax, 100px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cab-photo {
+  flex: 0 1 280px;
+  min-height: 0;
+  max-width: 80%;
+  border-radius: 18px;
+  object-fit: contain;
+}
+
+.cab-what {
+  margin: 0;
+  font-size: clamp(32px, 5.4vmax, 60px);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.cab-actions {
+  width: min(100%, 820px);
+  display: flex;
+  gap: 18px;
+}
+
+.cab .cab-actions button {
+  flex: 1;
+  min-height: 110px;
+  border-radius: 20px;
+  border: 4px solid #fff;
+  font-size: clamp(30px, 4.4vmax, 46px);
+  font-weight: 800;
+}
+
+.cab .cab-undo {
+  background: #b91c1c;
+  color: #fff;
+}
+
+.cab .cab-next {
+  background: #fff;
+  color: #15803d;
+}
+
+@media (orientation: portrait) {
+  .cab-split {
+    flex-direction: column;
+  }
+}

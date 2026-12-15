@@ -134,6 +134,37 @@ Deno.serve(async (req) => {
       return reply({ ok: true });
     }
 
+    // Conta do tablet do armário: uma por oficina, com senha sorteada que ninguém precisa digitar.
+    // Pedir de novo (tablet novo) sorteia outra senha para a mesma conta.
+    if (body.action === 'cabinet') {
+      const password = crypto.randomUUID();
+      const { data: existing, error: findError } = await admin
+        .from('shop_members')
+        .select('user_id, email')
+        .eq('shop_id', me.shopId)
+        .eq('role', 'cabinet')
+        .maybeSingle();
+      if (findError) throw findError;
+      if (existing) {
+        const { error } = await admin.auth.admin.updateUserById(existing.user_id, { password });
+        if (error) throw error;
+        return reply({ email: existing.email, password });
+      }
+      const user = await createUser('Armário', `armario-${crypto.randomUUID().slice(0, 8)}@example.com`, password);
+      const { error } = await admin.from('shop_members').insert({
+        shop_id: me.shopId,
+        user_id: user.id,
+        name: 'Armário',
+        email: user.email,
+        role: 'cabinet',
+      });
+      if (error) {
+        await admin.auth.admin.deleteUser(user.id);
+        throw error;
+      }
+      return reply({ email: user.email, password });
+    }
+
     if (body.action === 'password') {
       if ((body.password ?? '').length < 6) return fail('A senha precisa ter pelo menos 6 caracteres.');
       if (!(await memberOf(me.shopId, body.userId))) return fail('Pessoa não encontrada na oficina.', 404);

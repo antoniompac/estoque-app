@@ -8,11 +8,13 @@ export const APP_URL = 'https://antoniompac.github.io/estoque-app/';
 
 export const OFFLINE_MESSAGE = 'Sem internet. Conecte para salvar.';
 
+const AUTH_KEY = 'estoque.auth';
+
 let client = null;
 export function supabase() {
   if (!client) {
     client = createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'estoque.auth' },
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_KEY },
     });
   }
   return client;
@@ -31,6 +33,23 @@ export function friendlyError(error) {
   if (/jwt|token|not authenticated|refresh/i.test(text)) return 'Sua sessão expirou. Saia e entre de novo.';
   if (/row-level security|permission denied/i.test(text)) return 'Você não tem permissão para isso.';
   return text || 'Algo deu errado.';
+}
+
+// Quem está logado neste aparelho, sem precisar de internet (o login vence a cada hora e só renova online).
+export function storedUserId() {
+  try {
+    return JSON.parse(localStorage.getItem(AUTH_KEY) ?? 'null')?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Confere o login antes de falar com a nuvem. Sem isso, um login que não conseguiu renovar faria o
+// servidor responder "nenhum dado" em vez de erro, e o app acharia que a oficina está vazia.
+export async function ensureSession() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error(OFFLINE_MESSAGE);
+  const { data } = await supabase().auth.getSession();
+  if (!data.session) throw new Error(storedUserId() ? OFFLINE_MESSAGE : 'Sua sessão expirou. Saia e entre de novo.');
 }
 
 // Chama a função do servidor que cuida das contas da equipe.
@@ -60,6 +79,7 @@ export async function callTeam(action, payload = {}) {
 const MEMBERSHIP_KEY = 'estoque.membership';
 
 export async function loadMembership(userId) {
+  await ensureSession();
   const { data, error } = await supabase()
     .from('shop_members')
     .select('shop_id, role, name, email, shops(name)')

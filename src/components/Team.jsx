@@ -41,7 +41,9 @@ function AccessCard({ text, onClose }) {
   );
 }
 
-export default function Team({ cloud, onSignOut, notify }) {
+const ROLE_LABEL = { owner: 'dono', member: 'equipe', cabinet: 'armário' };
+
+export default function Team({ cloud, onSwitchAccount, onSignOut, notify }) {
   const isOwner = cloud.role === 'owner';
   const [members, setMembers] = useState([]);
   const [name, setName] = useState('');
@@ -117,6 +119,26 @@ export default function Team({ cloud, onSignOut, notify }) {
     }, 'Sua senha foi trocada!');
   }
 
+  // Este aparelho troca a conta do dono pela do armário, que só consegue registrar retiradas.
+  async function becomeCabinet() {
+    if (
+      !window.confirm(
+        'Este aparelho vai virar a tela do armário.\n\nPara voltar ao app normal, segure o cadeado por 3 segundos e entre com a sua conta.',
+      )
+    ) return;
+    setBusy(true);
+    setProblem('');
+    try {
+      const account = await callTeam('cabinet');
+      const { data, error } = await supabase().auth.signInWithPassword({ email: account.email, password: account.password });
+      if (error) throw new Error(friendlyError(error));
+      await onSwitchAccount(data.session);
+    } catch (e) {
+      setProblem(e.message);
+      setBusy(false);
+    }
+  }
+
   function signOut() {
     if (!window.confirm('Sair da conta neste celular?')) return;
     onSignOut();
@@ -160,18 +182,31 @@ export default function Team({ cloud, onSignOut, notify }) {
         </section>
       )}
 
+      {isOwner && (
+        <section className="card">
+          <h2>Tela do armário</h2>
+          <p className="muted">
+            Para o tablet que fica no armário: mostra só as fotos dos produtos, para registrar o que foi retirado. Abra o
+            app no tablet, entre com a sua conta e toque no botão abaixo.
+          </p>
+          <button onClick={becomeCabinet} disabled={busy}>Usar este aparelho no armário</button>
+        </section>
+      )}
+
       <h2>Equipe ({members.length})</h2>
       <ul className="list">
         {members.map((m) => (
           <li key={m.user_id} className="item">
             <div className="item-head">
               <strong>{m.name || m.email}</strong>
-              <span className={m.role === 'owner' ? 'badge ok' : 'muted'}>{m.role === 'owner' ? 'dono' : 'equipe'}</span>
+              <span className={m.role === 'owner' ? 'badge ok' : 'muted'}>{ROLE_LABEL[m.role] ?? m.role}</span>
             </div>
-            <p className="muted">{m.email}</p>
+            <p className="muted">{m.role === 'cabinet' ? 'Só registra retiradas, no tablet do armário.' : m.email}</p>
             {isOwner && m.role !== 'owner' && (
               <div className="row">
-                <button onClick={() => resetPassword(m)} disabled={busy}>Trocar senha</button>
+                {m.role !== 'cabinet' && (
+                  <button onClick={() => resetPassword(m)} disabled={busy}>Trocar senha</button>
+                )}
                 <button className="danger" onClick={() => remove(m)} disabled={busy}>Remover</button>
               </div>
             )}
