@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './cabinet.css';
 import BigButton, { markScreenChange } from './BigButton.jsx';
+import TakenBar from './TakenBar.jsx';
 import Login from '../components/Login.jsx';
 import { today } from '../utils/stock.js';
 import { goFullscreen, keepAwake, leaveFullscreen, speak } from './device.js';
@@ -8,9 +9,11 @@ import { createTakeQueue, withPending } from './queue.js';
 import { LEVELS, createRecentTakes, openedPart, usesLevel } from './returns.js';
 import { cans, homeTiles, paintColor, paintRows, productTitle, recentTiles, spoken } from './tiles.js';
 
-const DONE_MS = 8000;
-const UNDONE_MS = 3500;
 const IDLE_MS = 60000;
+// Quem esqueceu o "Terminei": depois disso a faixa se limpa para o próximo.
+const TAKEN_MS = 2 * 60000;
+// Um envio normal leva menos que isso; só depois avisa que está sem internet.
+const STUCK_MS = 3000;
 const HOLD_MS = 3000;
 const RETRY_MS = 20000;
 const REFRESH_SOON_MS = 800;
@@ -166,7 +169,8 @@ function Lock({ onOpen }) {
   );
 }
 
-// Tela do tablet preso no armário: toca no que pegou, toca na quantidade, pronto.
+// Tela do tablet preso no armário: toca no que pegou, toca na quantidade, e já pode tocar no próximo.
+// Cada item é gravado na hora; a faixa de baixo mostra o que já foi e deixa corrigir.
 export default function Cabinet({ store, shopId, onOwnerLogin }) {
   const [products, setProducts] = useState(null);
   const [problem, setProblem] = useState('');
@@ -174,6 +178,8 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
   // O que foi registrado aqui e ainda não chegou na nuvem.
   const [waiting, setWaiting] = useState([]);
   const pending = waiting.length;
+  const [stuck, setStuck] = useState(false);
+  const [taken, setTaken] = useState([]);
   const soon = useRef(null);
   const openedAt = useRef(Date.now());
 
@@ -253,18 +259,30 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     return () => window.removeEventListener('popstate', onBack);
   }, [goHome]);
 
+  useEffect(() => {
+    if (pending === 0) return setStuck(false);
+    const timer = setTimeout(() => setStuck(true), STUCK_MS);
+    return () => clearTimeout(timer);
+  }, [pending]);
+
+  useEffect(() => {
+    if (screen.name !== 'home' || taken.length === 0) return undefined;
+    const timer = setTimeout(() => setTaken([]), TAKEN_MS);
+    return () => clearTimeout(timer);
+  }, [screen, taken]);
+
   // Cada tela volta sozinha para o começo. No começo, de tempos em tempos, busca a versão nova do app.
   useEffect(() => {
     if (screen.name === 'home') {
+      if (taken.length > 0) return undefined;
       const timer = setInterval(() => {
         if (Date.now() - openedAt.current > RELOAD_MS && navigator.onLine && queue.size() === 0) window.location.reload();
       }, REFRESH_MS);
       return () => clearInterval(timer);
     }
-    const ms = { done: DONE_MS, undone: UNDONE_MS }[screen.name] ?? (screen.name === 'owner' ? IDLE_MS * 3 : IDLE_MS);
-    const timer = setTimeout(goHome, ms);
+    const timer = setTimeout(goHome, screen.name === 'owner' ? IDLE_MS * 3 : IDLE_MS);
     return () => clearTimeout(timer);
-  }, [screen, goHome, queue]);
+  }, [screen, taken, goHome, queue]);
 
   const stocked = useMemo(() => withPending(products ?? [], waiting), [products, waiting]);
   const tiles = useMemo(() => homeTiles(stocked), [stocked]);
@@ -317,17 +335,29 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
       recent.add({ id, productId: product.id });
     }
     const what = amount ? `${amount} · ${title}` : `${qty} ${title}`;
-    speak(`${back ? 'Pronto! Devolveu' : 'Pronto!'} ${spoken(what).replace(' · ', ', ')}.`);
+    speak(`${back ? 'Anotado! Devolveu' : 'Anotado!'} ${spoken(what).replace(' · ', ', ')}.`);
     const restore = { productId: product.id, change: back ? -qty : qty };
-    go({ name: 'done', id, what, back, used, restore, photo: product.photo, swatch: swatchOf(product) });
+    setTaken((list) => [...list, { id, at: Date.now(), product, what, back: Boolean(back), used, restore }]);
+    goHome();
   }
 
-  function undo() {
-    queue.undo(screen.id, screen.restore);
-    if (screen.used) recent.add(screen.used);
-    else recent.remove(screen.id);
+  function undo(item) {
+    queue.undo(item.id, item.restore);
+    if (item.used) recent.add(item.used);
+    else recent.remove(item.id);
+    setTaken((list) => list.filter((x) => x.id !== item.id));
     speak('Tudo bem. Não contei.');
-    go({ name: 'undone' });
+    goHome();
+  }
+
+  function askUndo(item) {
+    speak('Tirar da lista?');
+    go({ name: 'fix', item });
+  }
+
+  function finishAll() {
+    speak('Tudo anotado.');
+    setTaken([]);
   }
 
   function openOwner() {
@@ -359,26 +389,19 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
     );
   }
 
-  if (screen.name === 'done') {
+  if (screen.name === 'fix') {
+    const { item } = screen;
+    const swatch = swatchOf(item.product);
     return (
-      <div className="cab cab-done" role="status">
-        <p className="cab-ok">{screen.back ? '✓ Devolvido!' : '✓ Pronto!'}</p>
-        {screen.photo && <img src={screen.photo} alt="" className="cab-photo" draggable={false} />}
-        {screen.swatch && <span className="cab-photo cab-swatch" style={{ background: screen.swatch }} />}
-        <p className="cab-what">{screen.what}</p>
+      <div className="cab cab-fix">
+        <h1>Tirar da lista?</h1>
+        {item.product.photo && <img src={item.product.photo} alt="" className="cab-photo" draggable={false} />}
+        {swatch && <span className="cab-photo cab-swatch" style={{ background: swatch }} />}
+        <p className="cab-what">{item.back ? `Devolveu ${item.what}` : item.what}</p>
         <div className="cab-actions">
-          <BigButton className="cab-undo" onPress={undo}>Errei</BigButton>
-          <BigButton className="cab-next" onPress={goHome}>Certo</BigButton>
+          <BigButton className="cab-undo" onPress={() => undo(item)}>Errei, tirar</BigButton>
+          <BigButton className="cab-keep" onPress={goHome}>Está certo</BigButton>
         </div>
-      </div>
-    );
-  }
-
-  if (screen.name === 'undone') {
-    return (
-      <div className="cab cab-undone" role="status">
-        <p className="cab-ok">Tudo bem!</p>
-        <p className="cab-what">Não contei nada.</p>
       </div>
     );
   }
@@ -512,7 +535,7 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
   return (
     <div className="cab">
       <header className="cab-head">
-        <h1>O que você pegou?</h1>
+        <h1>{taken.length > 0 ? 'Mais alguma coisa?' : 'O que você pegou?'}</h1>
         {tiles.length > 0 && <BigButton className="cab-give" onPress={startReturn}>↩ Devolver</BigButton>}
         <Lock onOpen={openOwner} />
       </header>
@@ -524,7 +547,8 @@ export default function Cabinet({ store, shopId, onOwnerLogin }) {
         </div>
         {paints.length > 0 && <PaintList rows={paints} onOpen={openTile} />}
       </div>
-      {pending > 0 && <p className="cab-pending">Sem internet · {pending} para enviar</p>}
+      <TakenBar items={taken} onFix={askUndo} onFinish={finishAll} />
+      {stuck && <p className="cab-pending">Sem internet · {pending} para enviar</p>}
     </div>
   );
 }

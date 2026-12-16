@@ -65,7 +65,7 @@
   overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(180px, 44vw), 1fr));
-  grid-auto-rows: minmax(150px, 1fr);
+  grid-auto-rows: minmax(112px, 1fr);
   gap: 12px;
   touch-action: pan-y;
 }
@@ -100,7 +100,7 @@
 
 .cab-supplies.tight .cab-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(140px, 44vw), 1fr));
-  grid-auto-rows: minmax(116px, 1fr);
+  grid-auto-rows: minmax(104px, 1fr);
   gap: 10px;
 }
 
@@ -319,10 +319,16 @@ span.cab-photo {
   color: #1d4ed8;
 }
 
+/* No pé da tela, fora do caminho: aparecer ou sumir não mexe em nenhum botão. */
 .cab-pending {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: env(safe-area-inset-bottom);
   margin: 0;
   text-align: center;
-  font-size: 15px;
+  font-size: 12px;
+  line-height: 14px;
   color: #64748b;
 }
 
@@ -428,28 +434,19 @@ span.cab-photo {
   font-weight: 700;
 }
 
-.cab-done,
-.cab-undone {
+/* "Tirar da lista?": fundo escuro, para não confundir com as telas de pegar. */
+.cab-fix {
   align-items: center;
   justify-content: center;
   text-align: center;
   gap: 18px;
-}
-
-.cab-done {
-  background: #15803d;
-  color: #fff;
-}
-
-.cab-undone {
   background: #334155;
   color: #fff;
 }
 
-.cab-ok {
+.cab-fix h1 {
   margin: 0;
-  font-size: clamp(48px, 9vmax, 100px);
-  font-weight: 800;
+  font-size: clamp(36px, 6vmax, 68px);
   line-height: 1;
 }
 
@@ -488,9 +485,152 @@ span.cab-photo {
   color: #fff;
 }
 
-.cab .cab-next {
+.cab .cab-keep {
   background: #fff;
   color: #15803d;
+}
+
+/* O que a pessoa já marcou nesta visita ao armário. O lugar fica guardado mesmo vazio. */
+.cab-taken-slot {
+  flex: 0 0 84px;
+  min-height: 0;
+  position: relative;
+}
+
+.cab-taken {
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px 8px 16px;
+  border: 3px solid #15803d;
+  border-radius: 20px;
+  background: #fff;
+}
+
+.cab-taken-hint {
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed #cbd5e1;
+  border-radius: 20px;
+  color: #64748b;
+  font-size: 22px;
+}
+
+.cab-taken.open {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  height: auto;
+  max-height: 60vh;
+  min-height: 100%;
+  overflow-y: auto;
+  box-shadow: 0 -10px 40px rgb(15 23 42 / 35%);
+}
+
+.cab-taken-title {
+  flex: 0 0 auto;
+  font-size: 24px;
+  line-height: 1.1;
+  color: #166534;
+}
+
+.cab-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+}
+
+.open .cab-chips {
+  flex-wrap: wrap;
+}
+
+.cab .cab-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 14px;
+  border: 2px solid #94a3b8;
+  border-radius: 14px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.open .cab-chips .cab-chip {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.cab .cab-chip.back {
+  border-color: #15803d;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.cab .cab-chip.rest {
+  flex-shrink: 0;
+  padding: 0 14px;
+}
+
+.cab .cab-chip.fresh {
+  animation: cab-fresh 1.5s ease-out;
+}
+
+@keyframes cab-fresh {
+  0%,
+  45% {
+    background: #15803d;
+    border-color: #15803d;
+    color: #fff;
+    transform: scale(1.06);
+  }
+}
+
+.cab-chip-name {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.cab-x {
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 20px;
+  line-height: 34px;
+  text-align: center;
+}
+
+.cab .cab-finish {
+  flex: 0 0 auto;
+  height: 62px;
+  padding: 0 26px;
+  border: none;
+  border-radius: 14px;
+  background: #15803d;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
 }
 
 /* Devolução: fundo verde do começo ao fim, para não confundir com pegar. */
@@ -569,6 +709,19 @@ span.cab-photo {
 }
 
 @media (orientation: landscape) and (max-width: 1100px) {
+  .cab-taken-title {
+    font-size: 20px;
+  }
+
+  .cab .cab-chip {
+    font-size: 18px;
+  }
+
+  .cab .cab-finish {
+    padding: 0 18px;
+    font-size: 24px;
+  }
+
   .cab-row img,
   .cab-row .cab-letter {
     flex-basis: 54px;
@@ -602,8 +755,34 @@ span.cab-photo {
     max-height: 42%;
   }
 
+  .cab-taken-slot {
+    flex-basis: 148px;
+  }
+
+  .cab-taken {
+    /* título e "Terminei" em cima, itens embaixo */
+    flex-wrap: wrap;
+    align-content: center;
+  }
+
+  .cab-taken-title {
+    flex: 1;
+  }
+
+  .cab-chips {
+    order: 1;
+    flex: 0 0 100%;
+  }
+
   .cab-rows {
     flex: 0 1 auto;
+  }
+}
+
+/* Tablet pequeno em pé: a lista de tintas precisa de mais espaço para mostrar ao menos duas. */
+@media (orientation: portrait) and (max-width: 700px) {
+  .cab-paints {
+    max-height: 51%;
   }
 }
 
@@ -616,10 +795,6 @@ span.cab-photo {
   .cab .cab-head .cab-give {
     padding: 0 14px;
     font-size: 18px;
-  }
-
-  .cab-paints {
-    max-height: 48%;
   }
 
   .cab-row-name {
